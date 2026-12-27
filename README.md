@@ -1,0 +1,87 @@
+[![VÆRKH. Elia roars, a blade cuts through armour, a house falls and her wings take shape over the city.](preview.webp)](https://vaerkh.atreus.chatgpt.site/)
+
+[**Play in your browser**](https://vaerkh.atreus.chatgpt.site/) · [Watch the 59-second trailer](https://vaerkh.atreus.chatgpt.site/making-of/?lang=en) · [Astra Games](https://astra-games.ycombinator.com/g/vaerkh-26j) · [Creative and production prompts](PROMPTS.md) · [Offline download](https://vaerkh.atreus.chatgpt.site/making-of/VAERKH-offline.zip)
+
+# VÆRKH
+
+**Every house holds a second heart.**
+
+Iria can barely stand. Orso has come to collect a blood tax for the third time. You have one vial, three coins and no weapon. You can spend the vial, settle her debt, collect it yourself, steal the surgeon’s wire or walk away. There is no required route.
+
+This is a bilingual 3D sandbox built with Codex, Three.js and WebGL 2. Original material studies were generated with ImageGen. Music, environmental recordings, sound effects and the two fictional Spanish voices were made with Sound. The source includes the [creative brief and production prompts](PROMPTS.md).
+
+## Play
+
+Try this first. Talk to Iria with **E**, take her wire and press **5**. Start on her pulse, drag to Orso and release. Their wounds and their houses change places. Use **Other lives** in the pause menu to try the same moment another way.
+
+- **Move** with WASD. Look with the mouse. Drag to turn if the browser blocks pointer lock. Shift runs and Space jumps. Use V to change perspective.
+- **Act** with E. C crouches. C then E attempts a theft. F or a left click strikes. Hold to charge. A timed right click parries. H spends a vial.
+- **Choose tools** with Q. I opens gear. M opens a map where you can place a marker. J opens your ledger. K saves. Esc pauses. P opens the in-game camera.
+- **Use the wire** with 2 for a material cut or 5 to hear blood. In listening mode draw across a vein to stun its owner. Start on a pulse marker and drag to another to swap wounds and houses. Release away from a second marker to cancel a join.
+- **Reshape the district** with 3 after finding the gauntlet or 4 after acquiring a mould. Turn with R and change plans with B or the wheel. The shield button or right click returns to melee.
+- **Free Elia** by bringing down the two belfries and breaking the eye of the rose window. G calls her once all 80 panes have reached her wings. Fly with WASD, climb with Space, descend with Shift and hold the primary action to breathe fire. G or E lands.
+
+On touch screens use the left pad for movement and the right side for looking. Tap a name to talk and use Actions for tools. When drawing a cut, look with two fingers. The opening, settings and instructions are available in Spanish and English. Turn off blood and flying limbs in Settings for a less graphic presentation. The functional loss of a limb still affects its owner.
+
+Open **Other lives** from Pause to copy the active city into an empty slot. Give the vial to Iria in one, steal the wire in another and keep a third life for later. You can return to a different life at any time. Starting over requires confirmation for the selected slot. Each city saves independently in local browser storage. Clearing that storage or switching origin, browser or device changes which save is available. Browser support for local files varies. The landscape beyond the boundary and the friendly dragon are scenery and companion respectively. Structural destruction operates on the interactive district. Some loose debris and short effects are transient.
+
+## Build a single offline file
+
+Use a current Node.js installation with npm in the directory containing `package.json`.
+
+```sh
+npm install
+npm run build
+```
+
+Open `dist/index.html` in a current browser with WebGL 2 and graphics acceleration. The build embeds its assets and runs without an application server or API keys. If your browser restricts local files, serve only the dist folder with a static HTTP server. For example, with Python installed run `python -m http.server 8080 --bind 127.0.0.1 --directory dist` and visit [the local build](http://127.0.0.1:8080/).
+
+`npm run dev` writes an unminified inspection build. Add `?qa` to its URL to pause the animation loop and call the frame driver from the browser console. The release excludes those test hooks.
+
+```js
+window.frame(1.7, 'realm', {lang: 'en', quality: 2})
+window.game.realm.world.nodes.length
+window.game.realm.world.sites.map(house => house.owner)
+```
+
+## Four experiments
+
+1. **Who pays?** Start with Iria. Steal the wire, select 5, join her marker to Orso’s and release. Their levels of injury change places. Compare the house numbers before and after. Visit one of the marked houses and break its clockwork heart. The new owner feels the shock.
+2. **Whose face?** Ask Bruna about Resso. Lead one to the other. In another city, attempt the same meeting while wearing the missing person’s likeness. Collect their keepsake and let the person you fooled see both faces together. The results are mutually exclusive.
+3. **What holds it up?** Try the same cut at different heights on a house. Individual pieces fall as paths to the foundations disappear. Take a mould and five scrap to the ruins to call the iron back. A repaired staircase restores a route for companions too.
+4. **Which future?** Choose Ruin lab on the title screen, draw a cut, move backwards on the timeline and cut somewhere else. This is a separate, reversible experiment. It does not erase the city.
+
+## Under the iron
+
+| Modules | What to look for |
+| --- | --- |
+| `realm`, `population`, `kin`, `deals`, `names` | Forty inhabitants, three factions, twenty linked stories, witness knowledge, identity theft, trade and recruitment |
+| `pulseMesh`, `pulse`, `sutures`, `ledger`, `futures` | A physical organ per house, occlusion-tested veins, nearest-stroke intersections and a persisted permutation of owners |
+| `actors`, `masks`, `combat`, `sight` | Hit capsules generated from the same pose as the mesh, separate plate and tissue states, detached parts, blood and dropped equipment |
+| `borough`, `houses`, `ruin`, `civic` | A directed support graph, falling rigid pieces, building plans, broken staircases, salvage, magnets and repairs |
+| `roads`, `traversal` | Ground pathfinding, revision after damage and explicit routes through each surviving staircase |
+| `wire`, `fracture`, `echo` | A camera-space gesture, world-space tests and bounded mesh splitting with new cut surfaces and branching time in the laboratory |
+| `anatomy`, `beast`, `wing`, `roost` | Procedural animal anatomy, 80 unique pane sockets, articulated membranes, flight and fire |
+| `forge`, `far`, `render`, `effects` | Indexed meshes, instancing, distance-dependent detail, lighting, wet surfaces, shadows and fog |
+| `sound`, `interface`, `handsOn`, `streets` | A stereo mix, mouth motion from speech amplitude, camera controls, bilingual menus and adaptive controls |
+
+Buildings use authored parts and a connectivity model. A few beams can carry a load until the last route to the ground disappears. It is an interactive structural approximation. The engine does not model real construction or material safety. The most visible cut bodies receive a new surface within a per-stroke geometry budget. Background reactions and distant pieces use cheaper rigid fragments.
+
+
+## Reproduce the checks
+
+These are optional, local browser tests against the game itself. A browser with working WebGL 2 is required. Install Playwright separately if you want to run the suite.
+
+```sh
+npm install --no-save playwright
+npx playwright install chromium
+npm test
+```
+
+To use an installed Chromium-based browser, set `CHROMIUM_PATH` to its executable. Pass test names to run a subset such as `npm test -- suture kin routes`. The script builds a temporary inspection version, checks the game through its own simulation and restores a release build on exit. The tests stage particular world states to exercise collisions, ownership, pursuit, conversation, save/load and damage deterministically. They do not measure graphics performance or real hardware compatibility.
+
+## Credits and distribution
+
+The characters, story and city are original. The art direction included a user-supplied armour reference, which is not distributed in this package. The models are generated from the geometry code. The built-in recordings and material maps are already included. No account identifiers or voice profiles are required.
+
+Third-party notices are in [licenses](licenses/). Three.js is distributed under MIT. Cinzel, Barlow Semi Condensed and EB Garamond are distributed under the SIL Open Font License. Those terms apply to their respective components. The project is shared for inspection and local play. No additional licence is granted here for the original characters, music, voice recordings or art.

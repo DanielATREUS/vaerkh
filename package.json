@@ -1,0 +1,16 @@
+{
+  "name": "vaerkh",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node build.cjs --release",
+    "dev": "node build.cjs",
+    "test": "node test/verify.cjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
