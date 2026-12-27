@@ -166,7 +166,7 @@ export class Wire {
   }
   let made=0,broken=0
   const budget=g.q===0?4:g.q===1?8:14
-  const before=world?.broken||0
+  const before=world?.broken||0,hearts=g.realm?.sundered
   for(let item of hits){
    let {n,drone,center,normal}=item
    if(drone){g.killDrone(drone);continue}
@@ -187,7 +187,7 @@ export class Wire {
    const location=hits.find(e=>e.n)?.center.clone().sub(world.worldOffset)||V()
    world.solve(location,1.224)
    if(rolling&&!world.district)g.checkGate(world)
-   if(g.realm)g.realm.note(g.realm.say('Piezas desprendidas','Detached pieces')+'  '+(world.broken-before),1.424)
+   if(g.realm&&hearts===g.realm.sundered)g.realm.note(g.realm.say('Piezas desprendidas','Detached pieces')+'  '+(world.broken-before),1.424)
    this.slain+=world.broken-before
    g.score(37*broken+(made*32)+Math.max(0,anchors.length-1)*435,true)
    g.blastAt.copy(location).add(world.worldOffset);g.blastLight=26

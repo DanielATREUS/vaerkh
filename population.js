@@ -1,4 +1,5 @@
 import {T,V,P,PI,TAU,Y,Z,Q,M,place,vec,quat,rot,aim,clamp,smooth,mix,ease,polar,tint,random,damp} from './forge.js'
+import {playerBody} from './fencing.js'
 import {birth,drawBody,drawArms,actorPose} from './actors.js'
 import {district,canal} from './borough.js'
 const census=[
@@ -86,7 +87,7 @@ export function drawCrowd(r){
  if(r.third&&!r.closeThird||r.riding||r.asleep||r.photo||r.panel==='bag'){
   const a=r.self
   if(!r.riding){
-   Object.assign(a,{x:r.x,y:r.y,z:r.z,stride:r.stride,yaw:PI-r.yaw,speed:r.walk,kneel:r.lower/.553,tilt:-r.pitch*.75,weapon:r.weapon,swing:r.swing,guard:r.defend||0})
+   playerBody(r)
    const face=a.plate[0]?null:r.actors[r.imprint]
    if(face)drawBody(bank,{...a,style:face.style,role:face.role,hood:face.hood,copy:face.id},r.time)
    else drawBody(bank,a,r.time)

@@ -59,6 +59,33 @@ function bufferFromBase64(text){
  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
  return bytes.buffer
 }
+// The voice track is already decoded for playback. Read a short, centred
+// window from it to anticipate a syllable by one animation frame. A loud
+// unvoiced consonant should not open the mouth as much as a vowel.
+const unit=x=>Math.min(1,Math.max(0,x))
+function articulate(who,clip,secs,delta){
+ const hz=clip.sampleRate,data=clip.getChannelData(0)
+ const i0=Math.max(0,Math.floor((secs-.006)*hz)),end=Math.min(data.length,i0+Math.ceil(hz*.049))
+ const cutoff=k=>1-Math.exp(-6.283*k/hz)
+ const c0=cutoff(158),c1=cutoff(739),c2=cutoff(2640)
+ let bass=0,low=0,mid=0,hi=0,square=0,round=0,open=0
+ for(let i=i0;i<end;i++){
+  const x=data[i]
+  bass+=c0*(x-bass);low+=c1*(x-low);mid+=c2*(x-mid)
+  let a=low-bass,b=mid-low,c=x-mid
+  hi+=c*c;open+=b*b;round+=a*a;square+=x*x
+ }
+ const power=Math.sqrt(square/Math.max(1,end-i0)),sum=hi+open+round+.00001
+ const fricative=unit((hi/sum-.213)*1.941)
+ const voiced=unit(Math.sqrt(Math.max(0,power-.008))*1.91)
+ const jaw=voiced*(.844+.23*unit(open/sum*2.7))*(1-fricative*.707)
+ const shape=unit((round/sum-.213)*1.69)*voiced
+ const blend=(v,to,speed)=>(v||0)+(to-(v||0))*(1-Math.exp(-delta*speed))
+ who.lips=blend(who.lips,Math.min(.926,jaw),jaw>who.lips?31.6:22.3)
+ who.purse=blend(who.purse,shape,31.7)
+ who.utter=blend(who.utter,voiced,5.641)
+}
+function silence(who){if(who)who.lips=who.purse=who.utter=0}
 export class Soundstage{
  constructor(){
   this.active=true;this.vol=.82;this.buffers={};this.bgm=[];this.times={};this.notes=[]
@@ -74,9 +101,8 @@ export class Soundstage{
    const ac=this.ctx=new (window.AudioContext||window.webkitAudioContext)()
    this.master=ac.createGain()
    this.bed=ac.createGain();this.bed.connect(this.master)
-   this.meter=ac.createAnalyser();this.meter.fftSize=1024
-   this.levels=new Float32Array(this.meter.fftSize)
-   this.meter.connect(this.master)
+   this.dialogue=ac.createGain()
+   this.dialogue.connect(this.master)
    const limiter=ac.createDynamicsCompressor()
    limiter.threshold.value=-10;limiter.knee.value=8;limiter.ratio.value=7;limiter.attack.value=.004;limiter.release.value=.176
    this.master.gain.value=this.vol;this.master.connect(limiter).connect(ac.destination)
@@ -121,7 +147,7 @@ export class Soundstage{
   const p=this.line
   if(!p)return
   this.line=null
-  if(p.who)p.who.lips=0
+  silence(p.who)
   if(p.note){p.note.duration=Math.min(p.note.duration,Math.max(0,this.simTime-p.note.stamp));return}
   const t=this.ctx.currentTime
   p.src.onended=null
@@ -151,11 +177,11 @@ export class Soundstage{
   amp.gain.setValueAtTime(vol,t+duration-.056)
   amp.gain.linearRampToValueAtTime(0,t+duration)
   lr.pan.value=Math.min(.48,Math.max(-.48,pan))
-  src.connect(amp).connect(lr).connect(this.meter)
-  this.line={name,who,src,amp,lr,t}
+  src.connect(amp).connect(lr).connect(this.dialogue)
+  this.line={name,who,src,amp,lr,t,last:t-.014,start,track}
   src.onended=()=>{
    if(this.line?.src!==src)return
-   this.line=null;who.lips=0
+   this.line=null;silence(who)
    this.bed.gain.setTargetAtTime(1,ac.currentTime,.181)
   }
   src.start(t,start,duration)
@@ -172,12 +198,9 @@ export class Soundstage{
    const pan=.469*(x*Math.cos(r.yaw)+z*Math.sin(r.yaw))/Math.max(.5,Math.hypot(x,z))
    u.lr.pan.setTargetAtTime(pan,this.ctx.currentTime,.056)
   }
-  const b=this.levels
-  this.meter.getFloatTimeDomainData(b)
-  let squares=0
-  for(let n=0;n<b.length;n++)squares+=b[n]*b[n]
-  const energy=Math.sqrt(squares/b.length),open=Math.max(0,Math.min(.937,Math.sqrt(Math.max(0,energy-.011))*1.766))
-  a.lips=(a.lips||0)*.449+.551*open
+  const now=this.ctx.currentTime
+  articulate(a,this.buffers[u.track],u.start+now-u.t,Math.max(0,now-u.last))
+  u.last=now
  }
  roof(covered){
   if(!this.ready||this.capture||!this.weatherFilter||this.muffled===covered)return

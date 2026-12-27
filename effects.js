@@ -1,5 +1,6 @@
 // Particles, light shafts and bullet trails share one dynamic billboard buffer. No prerendered effects.
 import {T,V,PI,TAU,Y,Z,P,place,vec,rot,pose,aim,clamp,smooth,mix,ease,polar,tint,random} from './forge.js'
+import {Dust} from './dust.js'
 const vs=`
 attribute vec3 a,b,ink;attribute vec4 info;
 varying vec3 col;varying vec2 at;varying vec3 how;
@@ -75,7 +76,7 @@ export class Effects {
   let mat=new T.ShaderMaterial({vertexShader:vs,fragmentShader:fs,uniforms:{grain:view.u.grain,clockTime:view.u.clockTime},transparent:true,side:T.DoubleSide,depthTest:true,depthWrite:false,blending:T.AdditiveBlending})
   mat.forceSinglePass=true
   let mesh=new T.Mesh(g,mat);mesh.frustumCulled=false;mesh.renderOrder=10;view.effects.add(mesh)
-  this.mesh=mesh
+  this.mesh=mesh;this.dust=new Dust(view)
   const r=random(882109)
   this.cinders=Array.from({length:760},()=>[r(),r(),r(),r(),r()])
   this.reset()
@@ -83,7 +84,7 @@ export class Effects {
  reset(){
   this.active=[];this.r=random(322998);this.hit=0;this.warp=0;this.shake=0;this.beat=0;this.last=null
  }
- begin(){this.count=0}
+ begin(){this.count=0;this.dust.begin()}
  put(a,b,width,form,col,alpha,turn=0){
   let j=this.count
   if(j>=this.cap||alpha<.0009||width<.00005)return

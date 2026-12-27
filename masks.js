@@ -2,7 +2,8 @@
 // clothing and weapons are original surfaces. People share their mesh bank.
 import {T,V,P,PI,TAU,Y,Z,Q,M,place,vec,quat,rot,aim,clamp,smooth,mix,ease,polar,tint,random} from './forge.js'
 import {form,patch,ridge} from './anatomy.js'
-import {visage,skin} from './effigy.js'
+import {portrait} from './features.js'
+import {skin} from './effigy.js'
 const sides=[-1,1]
 const pale=tint(0xcfb899,.187,.624,-.71),grey=tint(0x91806f,.322,.527,-.71),sepia=tint(0x9e7052,.218,.545,-.71)
 const lips=tint(0x9f5143,.137,.377,-.71),gap=tint(0x131318,.183,.35),eye=tint(0xf3edc7,.68,.131)
@@ -14,120 +15,6 @@ const leather=tint(0x402c28,.264,.51),lace=tint(0x252327,.16,.743),mint=tint(0x6
 const glow=tint(0xf97932,.254,.263,2.526),tracer=tint(0x87231c,.786,.362)
 const gauss=(x,w)=>Math.exp(-x*x/(w*w))
 const stain=(c,k)=>[c[0]*k,c[1]*k,c[2]*k,c[3],c[4],c[5]]
-function citizenFace(b,style){
- const r=random(6791+style)
- const tone=[pale,grey,sepia,grey][style]
- const eyeC=[mint,glow,P.ember,mint][style]
- const soft=style%2===0
- // A porcelain cheek, thumb-worn lip edges, vermilion cracks beside the sockets.
- patch(b,104,104,(u,v)=>{
-  const a=TAU*(u-.5),y=mix(-1.482,1.578,v)
-  const p=visage(a,y)
-  if(Math.cos(a)>.41){
-   const z=Math.abs(p.x)
-   p.z+=.021*gauss(z-.61,.241)*gauss(y+.22,.384)
-   p.y-=.046*gauss(z-.344,.116)*gauss(y+.673,.187)
-   p.z-=.026*gauss(z-.36,.089)*gauss(y+.681,.107)
-  }
-  return p
- },(u,v)=>{
-  const a=TAU*(u-.5),x=Math.abs(Math.sin(a)),y=mix(-1.483,1.58,v)
-  let shade=1.043-.683*gauss(y-.099,.225)*gauss(x-.449,.282)-.426*gauss(y+.374,.083)*gauss(x-.171,.083)
-  shade-=.197*gauss(x-.625,.233)*gauss(y+.557,.296)+.139*gauss(x,.231)*gauss(y+.963,.133)
-  const split=(a>0?1:.7)*gauss(x-.441+.046*Math.sin(13*y),.034)*gauss(y+.336,.642)
-  shade-=.232*split
-  shade*=1-.286*smooth(Math.abs(a)-.61)
-  shade*=.968+.022*Math.sin(53*a+17*y)+.014*Math.cos(a*45-22*y)+r()*.045
-  if(Math.cos(a)>.45){
-   const pin=gauss(x,.061),edge=gauss(x-.137,.102)
-   const z=gauss(x,.326),k=y+.704+.012*pin-.014*edge+.059*x*x
-   const outline=(soft?.074:.052)*z+(k>0?.018*edge:.015*z)
-   const tintLip=(1-ease(.359,.435,x))*(1-ease(outline*.58,outline+.024,Math.abs(k)))
-   shade-=.302*gauss(x-.176,.117)*gauss(y+.337,.087)+.22*gauss(y+.863,.066)*z
-   shade-=.294*gauss(y+.741-.026*x,.022)*z
-   shade+=.059*gauss(y+.788,.024)*gauss(x,.261)
-   const lip=soft?lips:tint(0x795044,.23,.49,-.71)
-   const colour=stain(tone,shade)
-   for(let j=0;j<3;j++)colour[j]=mix(colour[j],lip[j]*(shade+.027),tintLip)
-   return colour
-  }
-  return stain(tone,shade)
- })
- // Line of the mouth follows both lips, including the notch of the upper lip.
- const mouth=Array.from({length:31},(_,i)=>{
-  let x=(i/30-.5)*.786
-  return skin(x,-.697+.013*gauss(x,.056)+.012*gauss(Math.abs(x)-.27,.087)-.046*gauss(Math.abs(x)-.344,.116)-.047*x*x,.013)
- })
- b.tube(mouth,.012,gap,27,5,.005)
- for(const s of sides){
-  b.orb(skin(.134*s,-.351,.001),[.064,.023,.023],gap,10,[.36,0,.184*s])
-  const brow=(k,x=.431)=>skin((x+.313*k)*s,.349+(soft?.053:.071)*k+.051*(1-k*k)-.024*soft,.012)
-  const at=(d,h=0,o=0)=>{
-   const w=Math.max(.001,1-d*d),x=.423+.283*d
-   return skin(s*x,.092+.042*d+h*Math.pow(w,.61),.012+o)
-  }
-  // Spherical ocular implant nested behind thick upper and lower lids.
-  const centre=at(0,0,.044)
-  b.orb(centre,[.239,.101,.114],gap,16,[0,s*.175,0])
-  for(let j=0;j<2;j++){
-   let edge=Array.from({length:15},(_,i)=>at(i/7-1,j?.089:-.081,.088*Math.sin(i/14*PI)))
-   b.tube(edge,j?.048:.038,j?gap:stain(tone,.71),14,6,.007)
-  }
-  let aperture=centre.clone().add(V(-s*.004,0,.097))
-  b.disc(aperture,.089,.035,brass,16,[0,s*.161,0])
-  b.disc(aperture.clone().add(V(0,0,.021)),.06,.016,eyeC,16,[0,s*.161,0])
-  b.disc(aperture.clone().add(V(0,0,.031)),.036,.012,gap,13)
-  b.orb(aperture.clone().add(V(-.033,.042,.041)),.013,eye,7)
-  const forehead=Array.from({length:16},(_,i)=>brow(i/7.5-1))
-  b.tube(forehead,soft?.033:.057,stain(leather,.567),15,7,.011)
-  for(let j=0;j<4;j++)b.tube(forehead.slice(j+1),.01,j%2?P.copper:leather,10,4,.004)
-  if(soft)for(let i=1;i<=13;i++){
-   let k=i/7-1,o=at(k,.117,.082*Math.sin(i/14*PI))
-   b.rod(o,o.clone().add(V(s*(.012+.036*i/13),.016+.032*i/13,.039)),.016,gap,5,.002)
-  }
-  for(let i=0;i<2;i++){
-   const line=Array.from({length:15},(_,j)=>at(j/7-1,-.169-i*.052,.006))
-   b.tube(line,.007,i===1?stain(tone,.66):leather,15,4,.003)
-  }
-  if((s===1)!==(style%2===0)){
-   const rail=[[.489,-.012],[.519,-.223],[.568,-.476],[.528,-.743],[.462,-.872]]
-   b.tube(rail.map(([x,y])=>skin(x*s,y,.014)),.027,tracer,16,6,.007)
-   b.orb(skin(.461*s,-.877,.026),[.026,.061,.03],red,8)
-  }
-  const cheek=[[.723,.344],[.814,.117],[.897,-.133],[.774,-.336],[.698,-.511],[.47,-.61],[.446,-.956],[.22,-1.286]]
-  const seam=cheek.map(([x,y])=>skin(x*s,y,.013))
-  b.tube(seam,.026,gap,28,5,.008)
-  b.tube(seam.map(p=>p.clone().add(V(.008*s,0,.017))),.012,redGold,29,5,.005)
-  for(let j of [1,3,5,6]){
-   const k=seam[j].clone().add(V(0,0,.014))
-   b.disc(k,.029,.017,rich,8,[0,s*.44,0]);b.orb(k.clone().add(V(0,0,.012)),.013,oil,6)
-  }
-  for(let j=0;j<3;j++){
-   const k=.723+j*.068
-   b.tube([[k,.143-j*.107],[.661+j*.027,-.119-j*.144],[.514+j*.038,-.18-j*.137],[.458+j*.029,-.47-j*.027]].map(([x,y])=>skin(x*s,y,.008)),.009,j===1?tracer:leather,11,4,.004)
-  }
-  // Functional cable ears and the conduits down to the collar.
-  b.disc([s*1.013,-.064,-.074],.326,.203,shell,15,[0,PI/2,0])
-  b.gear([s*1.11,-.064,-.074],.273,.15,brass,13,[0,PI/2,0])
-  b.disc([s*1.175,-.064,-.074],.189,.071,oil,14,[0,PI/2,0])
-  b.disc([s*1.209,-.064,-.074],.117,.02,eyeC,12,[0,PI/2,0])
-  for(let j=0;j<6;j++){
-   let x=.873+j*.037
-   const line=[[s*1.001,-.07+j*.037,-.162],[s*x,-.29,-.334],[s*x*1.073,-1.12,-.458-j*.04],[s*(.519+j*.064),-1.602-.072*j,.205],[s*.213,-1.819,.117]]
-   b.tube(line,.054,j%2?redGold:P.cable,19,6,.034)
-  }
- }
- if(!soft)for(let s of sides){
-  // Reinforced mandibles leave the central skin and mouth visible.
-  b.plate([[s*.403,-.764],[s*.913,-.436],[s*.667,-1.129],[s*.267,-1.433],[s*.126,-1.306]],.683,.133,shell,.041,brass)
-  for(let i=0;i<5;i++)b.disc([s*(.33+i*.084),-1.207+i*.112,.763],.044,.034,i===2?eyeC:iron,7)
- }
- for(let i=0;i<5;i++){
-  const y=.68+i*.137,p=skin(0,y,.021)
-  b.box(p,[.059+.118*(i%2),.061,.042],i===0?eyeC:brass,[0,0,.785])
- }
- for(let h of [-.339,-.859])b.tube([skin(.145,h,.01),skin(.24,h-.062,.01),skin(.343,h+.031,.009)],.008,red,9,4,.002)
-}
 function hood(b,style,light=false){
  const fabric=[wine,black,sea,leather][style],edge=style===0?redGold:brass
  // Cut from one folded surface. Sections go from the brow to the scruff.
@@ -167,6 +54,14 @@ function hood(b,style,light=false){
   const k=Math.abs(2*u-1),f=fold(2*u-1,v)
   return stain(fabric,.757+.39*f-.287*ease(.73,1,v)+.074*Math.sin(v*34-2*u)-.062*Math.sin(k*62+2*v))
  },false)
+ // A dark lining sits behind the wires and closes the gap to the gorget.
+ const inner=tint(0x171314,.041,.849,-1.165)
+ b.orb([0,.124,-.489],[1.113,1.539,.967],inner,23)
+ patch(b,32,14,(u,v)=>{
+  const ang=.866+u*(TAU-1.732),y=1.079-v*3.411
+  const w=1.109+.169*v+.034*Math.sin(13*ang+v)
+  return V(Math.sin(ang)*w,y,Math.cos(ang)*(w*.857)-.034)
+ },inner,false)
  // Velvet facing inside the mouth, with an inset double braid.
  patch(b,94,5,(u,v)=>at(2*u-1,v*.21,-.019-.14*v),stain(fabric,.391),false)
  for(let s of sides){
@@ -192,6 +87,23 @@ function hood(b,style,light=false){
     [s*(.99+.143*k),-1.62-.157*k,.55+.299*k]]
    b.tube(arr,.058,j===7?edge:j%3===0?leather:auburn,23,6,.014)
    b.tube(arr.map(([x,y,z])=>[x-.021*s,y,z+.053]),.009,j%6===4?rich:gap,18,4,.003)
+  }
+  // Iron wire and the last surviving locks intermingle at the temples.
+  const braid=random(47+style+18*s)
+  const lock=tint(style===0?0x2b140e:0x190f0c,.154,.674,-.977)
+  for(let i=0;i<31;i++){
+   const k=i/30,r=braid(),o=braid()-.5
+   let x=.873+.151*r
+   const path=[
+    [s*(.028+.39*k),1.389-.132*k,.631+.311*r],
+    [s*(.317+.378*k),1.048+.073*o,.977-.016*k],
+    [s*(.683+.239*k),.781-.197*k,1.009-.193*k+.064*o],
+    [s*(x-.094+.153*o),.481-.178*k,.82+.119*r],
+    [s*(x-.136+.066*k),-.101+.144*o,.689+.239*r],
+    [s*(x-.198+.209*r),-.703+.316*r,.796+.173*r+.081*o],
+    [s*(x-.021+.141*o),-1.842+.739*k+.391*o,.491+.421*r]
+   ]
+   b.tube(path,.016+braid()*.008,i%7?lock:leather,15,4,.002)
   }
   // An uneven hanging chain, cast seals and a tear-shaped weight.
   for(let j=0;j<3;j++){
@@ -270,10 +182,10 @@ function tradeParts(b,kind){
   const n=kind===2?2:1,heavy=kind!==0
   for(let j=0;j<n;j++){
    let s=j===0?1:-1
-   const c=[s*.414,.083,1.001]
-   b.node(c,[0,s*.276,0],kind===0?.957:1,k=>{
+   const c=[s*.397,.088,kind===0?.951:1.001]
+   b.node(c,[0,s*.276,0],kind===0?.724:1,k=>{
     k.disc([0,0,-.041],.391,.163,heavy?dark:leather,28)
-    k.disc([0,0,.066],.322,.141,heavy?gun:brass,24)
+    k.disc([0,0,.066],.322,.141,heavy?gun:dark,24)
     k.disc([0,0,.124],.291,.094,dark,28)
     k.disc([0,0,.174],.256,.048,glaze,28)
     rim(k,TAU,.374,-.074,.039,dark)
@@ -291,8 +203,17 @@ function tradeParts(b,kind){
      k.node([0,0,.217],[0,0,a],1,h=>h.plate([[.035,.059],[.144,.171],[.023,.246],[-.021,.239],[-.016,.131]],0,.011,i%3?iron:dark,.007,brass))
     }
     k.disc([0,0,.258],.118,.039,dark,16)
-    k.disc([0,0,.278],.089,.007,kind===6?red:mint,19)
-    k.disc([0,0,.283],.036,.014,gap,16)
+    k.disc([0,0,.278],.089,.007,kind===6?red:kind===0?tint(0x9b5934,.519,.23,.69):mint,19)
+    k.disc([0,0,.283],.048,.014,gap,17)
+    if(kind===0){
+     k.ring([0,0,.296],.087,.006,redGold,null,23,5)
+     for(let j=0;j<7;j++){
+      const u=j/7*TAU
+      k.rod(polar([0,0,.291],.063,u),polar([0,0,.291],.093,u+.196),.004,brass,4,.002)
+     }
+     k.disc([0,0,.298],.024,.007,tracer,13)
+     k.orb([-.013,.016,.308],.011,eye,7)
+    }
     k.orb([-.066,.041,.272],.021,eye,9)
     for(let i of [-1,1]){
      k.tube([[s*.317,i*.056,.071],[s*.478,i*.111,.015],[s*.607,i*.103,-.203],[s*.928,i*.096,-.79]],.061,cord,14,7,.044)
@@ -547,16 +468,41 @@ function mechanism(b,mode){
   }
   b.rod([-.161,.508,0],[.161,.508,0],.002,mint,5)
  }else if(mode===1){
+  // Counter-wound copper coils, pole shoes and an iris around the magnet.
+  // Leave the spaces between the three outer jaws open to the street.
+  b.disc([0,0,-.013],.137,.138,oil,41,null,.114)
+  b.gear([0,0,.043],.132,.022,iron,33,null,false)
+  b.ring([0,0,.054],.105,.008,brass,null,49,6)
+  b.ring([0,0,.061],.087,.006,glow,null,45,5)
+  b.disc([0,0,.058],.076,.038,shell,33,null,.063)
+  b.ring([0,0,.078],.052,.007,iron,null,37,5)
+  b.orb([0,0,.069],[.041,.041,.023],glow,17)
+  b.orb([0,0,.087],[.024,.024,.014],mint,15)
+  for(let j=0;j<21;j++){
+   const a=j*TAU/21
+   b.rod(polar([0,0,.074],.044,a),polar([0,0,.064],.093,a+.236),.005,j%3?iron:rich,5,.009)
+  }
   for(let i=0;i<3;i++){
-   let u=i*TAU/3
-   b.node([0,0,0],[.11,.02,u],1,h=>{
-    h.plate([[.056,-.014],[.092,.133],[.211,.219],[.272,.148],[.261,.059],[.209,.128],[.135,.069],[.113,-.064]],0,.089,shell,.017,brass)
-    h.ring([.194,.153,.056],.031,.008,brass,null,11,6)
-    h.disc([.194,.153,.057],.019,.011,glow,10)
-    h.tube([[.113,.086,.013],[.126,.172,.029],[.204,.246,.01],[.296,.167,.007],[.269,.071,.014]],.016,redGold,9,6,.003)
+   let u=i*TAU/3+.094
+   b.node([0,0,0],[.072,.02,u],1,h=>{
+    const blade=[[.054,-.032],[.052,.114],[.12,.203],[.242,.223],[.302,.137],[.29,.032],[.265,.089],[.244,.113],[.196,.099],[.142,.022],[.112,-.069]]
+    h.plate(blade,0,.093,shell,.017,iron)
+    h.plate([[.081,.067],[.133,.176],[.225,.197],[.285,.138],[.287,.081],[.232,.132],[.16,.111],[.114,.042]],.052,.018,oil,.011,redGold)
+    h.disc([.186,.151,.062],.054,.031,iron,19)
+    h.gear([.186,.151,.075],.044,.021,brass,13)
+    h.ring([.186,.151,.086],.03,.008,shell,null,17,5)
+    h.disc([.186,.151,.086],.022,.02,redGold,10)
+    h.disc([.186,.151,.097],.013,.011,glow,9)
+    h.tube([[.113,.086,.013],[.126,.196,.029],[.204,.234,.01],[.296,.167,.007],[.291,.061,.014]],.011,redGold,16,6,.003)
+    h.tube([[.09,.025,.051],[.119,.157,.058],[.207,.206,.051],[.276,.146,.054]],.006,brass,17,6,.003)
+    for(let j=0;j<9;j++){
+     h.rod([.116+.009*j,.035+.009*j,.06],[.093+.007*j,.055+.012*j,.062],.005,j===4?rich:redGold,6)
+     h.rod([.196+.009*j,.213-.007*j,.062],[.2+.009*j,.197-.009*j,.062],.003,j%3?brass:silver,5)
+    }
+    for(let j=0;j<4;j++)h.disc([.123+.027*j,.181+.007*j,.057],.006,.011,rich,7)
+    h.rod([.27,.101,.038],[.292,.041,.031],.009,rich,6,.001)
    })
   }
-  b.orb([0,0,0],.079,glow,11)
  }else{
   b.ring([0,0,0],.216,.017,brass,null,27,6)
   for(let j=0;j<4;j++){
@@ -572,13 +518,21 @@ function mechanism(b,mode){
 }
 function sword(b,heavy){
  // Local +Y along the blade, X along the cutting edge. The grip is centred at the origin.
- b.rod([0,-.493,0],[0,.318,0],.059,leather,11,.053)
- for(let i=0;i<13;i++){
-  let h=-.414+i*.051
+ b.rod([0,-.278,0],[0,.318,0],.059,leather,12,.053)
+ for(let i=0;i<11;i++){
+  let h=-.221+i*.044
   b.rod([0,h,0],[0,h+.016,0],.063,i%3?oil:redGold,8,.059)
  }
- b.orb([0,-.477,0],[.094,.12,.099],rich,9)
- b.ring([0,-.569,0],.066,.017,iron,null,11,5)
+ b.rod([0,-.266,0],[0,-.21,0],.077,shell,12,.063)
+ b.rod([0,-.269,0],[0,-.252,0],.079,redGold,13)
+ b.rod([0,-.324,0],[0,-.269,0],.034,iron,9,.087)
+ b.ring([0,-.279,0],.073,.006,brass,[PI/2,0,0],14,5)
+ b.disc([0,-.325,0],.037,.014,oil,13,[PI/2,0,0])
+ b.disc([0,-.333,0],.014,.011,redGold,11,[PI/2,0,0])
+ for(let i=0;i<7;i++){
+  const u=i/7*TAU
+  b.rod([Math.cos(u)*.031,-.316,Math.sin(u)*.031],[Math.cos(u)*.071,-.282,Math.sin(u)*.071],.003,brass,5,.005)
+ }
  const blade=tint(0x60777c,.921,.236)
  const dark=tint(0x232e32,.906,.303)
  const n=heavy?1.98:1.425
@@ -609,7 +563,7 @@ function sword(b,heavy){
   b.ring([0,.316,.083*side],.061,.007,redGold,null,23,5)
   for(let i=0;i<13;i++)b.orb(polar([0,.316,.088*side],.074,i*TAU/13),.008,i%3===0?rich:brass,5)
   b.disc([0,.316,.081*side],.052,.021,oil,19)
-  b.orb([0,.316,.098*side],[.033,.041,.017],heavy?tracer:mint,11)
+  b.orb([0,.316,.098*side],[.026,.036,.014],heavy?tracer:red,13)
   for(let j=0;j<8;j++){
    let h=.599+j*.077
    let z=side*(heavy?.047-j*.0018:.034-j*.00137)
@@ -686,7 +640,7 @@ export function residentModels(bank){
  if(bank.pools.has('sabre'))return
  const def=(key,n,fn)=>bank.define(key,n,fn)
  for(let j=0;j<4;j++){
-  def('mask'+j,16,b=>b.node([0,0,0],null,[.93+.055*(j%2),1,.98],k=>citizenFace(k,j)))
+  def('mask'+j,16,b=>b.node([0,0,0],null,[.937+.032*(j%2),1,.98],k=>portrait(k,j)))
   def('coat'+j,18,b=>coat(b,[wine,black,sea,leather][j]))
   def('hood'+j,18,b=>hood(b,j))
   def('pin'+j,18,b=>mantle(b,j))

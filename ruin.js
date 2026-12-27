@@ -109,9 +109,17 @@ export class Structure {
    }
   }
  }
+ scar(n,at){
+  if(!this.city||n.pane>=0||n.shielded||n.anchor||n.kind==='pulse'||n.name==='thread')return
+  // Project broad cuts onto the actual bounds, not the centre of the structure.
+  const local=at.clone().sub(n.p).sub(n.center).applyQuaternion(inv.copy(n.q).invert())
+  local.clamp(hitP.copy(n.h).negate(),n.h)
+  n.scar=local.add(hitP.copy(n.center).applyQuaternion(inv))
+ }
  hit(n,power,at,energy=1,blast=0){
   if(!n||n.state!==FIXED||n.shielded)return 0
   const before=this.broken;n.hp-=power;n.hit=.97
+  this.scar(n,at)
   if(n.hp<=0)this.drop(n,at,energy,true)
   if(blast>0){
    for(let other of this.nodes){
@@ -125,11 +133,42 @@ export class Structure {
   this.solve(at,energy)
   return this.broken-before
  }
- // Cast against oriented, not screen-space, bounds. An additional small margin is used for thin hot bolts.
+ // In town every targetable fixed piece has a stable rest transform. Include
+ // thin ornaments and glass here even when walkers can pass through them.
+ // Movement during collapse makes a piece untargetable until full repair.
+ indexRay(n){
+  if(!this.rayGrid){this.rayGrid=new Map();this.castID=0;this.targets=[]}
+  const i=Math.floor((n.cx-n.rx)*.25),j=Math.floor((n.cz-n.rz)*.25)
+  const u=Math.floor((n.cx+n.rx)*.25),v=Math.floor((n.cz+n.rz)*.25)
+  for(let z=j;z<=v;z++)for(let x=i;x<=u;x++){
+   const k=x+128*z
+   if(!this.rayGrid.has(k))this.rayGrid.set(k,[])
+   this.rayGrid.get(k).push(n)
+  }
+  n.lastRay=0
+ }
+ along(ray,range,inflation){
+  if(!this.rayGrid||range>20||this.worldOffset.lengthSq())return this.nodes
+  const p=ray.origin,t=ray.direction
+  // The projection of an oriented cube can increase by sqrt(3) per
+  // unit of local padding. Anchors also have a small catch radius.
+  const pad=(inflation+.121)*1.733
+  const x=p.x+range*t.x,z=p.z+range*t.z
+  const i=Math.floor((Math.min(p.x,x)-pad)*.25),j=Math.floor((Math.min(p.z,z)-pad)*.25)
+  const u=Math.floor((Math.max(p.x,x)+pad)*.25),v=Math.floor((Math.max(p.z,z)+pad)*.25)
+  const out=this.targets,id=++this.castID
+  out.length=0
+  for(let b=j;b<=v;b++)for(let a=i;a<=u;a++){
+   const group=this.rayGrid.get(a+128*b)
+   if(group)for(let n of group)if(n.lastRay!==id){n.lastRay=id;out.push(n)}
+  }
+  return out
+ }
+ // Cast against oriented bounds in world space with a small margin for hot bolts.
  cast(ray,range=Infinity,inflation=0,accept=null){
   let best=null,near=range
   let testRay=aRay
-  for(let n of this.nodes){
+  for(let n of this.along(ray,range,inflation)){
    if(n.state!==FIXED||n.ignore||(accept&&!accept(n)))continue
    hitP.copy(n.p).add(n.center).add(this.worldOffset)
    let extra=inflation+(n.anchor?.12:0),r=n.r+extra
@@ -142,7 +181,7 @@ export class Structure {
    if(!testRay.intersectBox(box,hitP))continue
    if(n.aperture&&Math.abs(hitP.x)<.803-extra&&hitP.y> -1.063+extra&&hitP.y<.796-extra)continue
    let d=testRay.origin.distanceTo(hitP)
-   if(d<near){best=n;near=d}
+   if(d<near||best&&d===near&&n.id<best.id){best=n;near=d}
   }
   return best?{node:best,d:near,p:ray.at(near,V()),local:ray.at(near,V()).sub(this.worldOffset)}:null
  }
@@ -162,10 +201,11 @@ export class Structure {
  }
  step(dt,auto=true){
   this.elapsed+=dt
+  if(this.city)this.faults?.tick(dt)
   for(let n of this.nodes)if(n.hit>0)n.hit=Math.max(0,n.hit-4.3*dt)
   let recalled=0
   for(let n of this.moving){
-   if(n.state>=HOME)continue
+   if(n.state>=HOME||n.fallbody)continue
    n.age+=dt
    if(n.age<n.delay)continue
    let t=n.age-n.delay
@@ -224,6 +264,10 @@ export class Structure {
     if(!this.stationary)p=p.clone().add(off)
    }
    if(options.filter&&!options.filter(n))continue
+   if(this.city&&n.scar){
+    const value=32+2*Math.round(14*clamp(1-n.hp/n.max))+Math.min(1,n.hit)
+    fx=[n.scar.x,n.scar.y,n.scar.z,-value]
+   }else if(n.fallbody&&n.hit)fx=[n.hit*.126,0,0,0]
    if(n.iron)fx=[n.hit,0,0,-1]
    if(this.boss&&n===this.hearth&&this.weak)fx=[n.hit,.911,.58,0]
    if(n.split&&n.state===FALL)drawCut(bank,n,p,q,s)

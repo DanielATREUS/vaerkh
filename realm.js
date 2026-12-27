@@ -5,10 +5,12 @@ import {makeAbbey,FIXED,FALL,SEEK,HOME,GONE} from './ruin.js'
 import {BORDER,quarter,outerCity,streetY,district,canal,boroughModels} from './borough.js'
 import {gold,cyan,white,red,fire,steam} from './effects.js'
 import {populate,drawCrowd} from './population.js'
+import {armourModels} from './armour.js'
 import {residentModels} from './masks.js'
 import {Routes,stepPeople} from './roads.js'
 import {stepCombat,drawCombat,guard,startStrike,swing,hurt,hurtYou,kill} from './combat.js'
 import {beginLife,drawLoot,grant,zoneName,rep} from './goods.js'
+import {sideMove,sidestepCamera} from './duel.js'
 import {aimRay,focus,dist,sq} from './sight.js'
 import {assemble,drawWorks,stepCivic,impact,doWire,selectTool,wireTap,build,magnet} from './civic.js'
 import {actorPose} from './actors.js'
@@ -16,13 +18,14 @@ import {interact,openPanel,speak,actions} from './deals.js'
 import {wings,breakSeal,takeOff,ground,rideCamera,stepFlight,poseDragon,rider} from './roost.js'
 import {selectedCity,previous,saveCity,restoreCity} from './ledger.js'
 import {report} from './goods.js'
+import {stepPillar,readSteel} from './pillar.js'
 import {distant} from './far.js'
 import {drawPulse,pulseStep,listenCut} from './pulse.js'
 const sides=[-1,1]
 const near=(x,z)=>Math.floor(x/4)+128*Math.floor(z/4)
 export function townModels(bank){
  if(bank.pools.has('street'))return
- boroughModels(bank);residentModels(bank);distant(bank)
+ boroughModels(bank);residentModels(bank);armourModels(bank);distant(bank)
 }
 export class Realm{
  constructor(g,resume=false){
@@ -105,8 +108,8 @@ export class Realm{
   this.yaw+=x;this.pitch=clamp(this.pitch-y,-1.342,1.311)
  }
  clear(){
-  this.keys.clear();this.touchWalk.x=0;this.touchWalk.y=0
-  this.holdStrike=false;this.charge=0;this.holdGuard=false;this.breathing=false;this.g.wire.cancel()
+  this.keys.clear();this.touchWalk.x=0;this.touchWalk.y=0;this.tapDirection=null;this.dodge=null
+  this.holdStrike=false;this.charge=0;this.holdGuard=false;this.guardTime=0;this.breathing=false;this.g.wire.cancel()
  }
  indexNode(n){
   const u=n.h,b=n.q,p=n.p,c=n.center
@@ -118,6 +121,7 @@ export class Realm{
   n.rz=Math.abs(a.z)+Math.abs(v.z)+Math.abs(m.z)
   n.radius=Math.max(n.r,n.h.length())
   n.top=n.cy+n.ry;n.base=n.cy-n.ry
+  this.world.indexRay(n)
   if(n.kind==='keep'){n.rx=n.rz=3.63;n.top=23;n.base=-4}
   if(n.name==='bay'&&n.floor)n.top=n.p.y+.169
   if(n.name==='balcony'){n.top=n.p.y+.149;n.base=n.p.y-.152}
@@ -136,10 +140,10 @@ export class Realm{
   }
   return false
  }
- floor(x,z,y=99,r=.129){
+ floor(x,z,y=99,r=.129,omit=null){
   let h=streetY(x,z)
   for(const n of this.index.get(near(x,z))||[]){
-   if(n.state!==FIXED||n.top<h||(!n.floor&&!n.solid))continue
+   if(n.state!==FIXED||n.top<h||(!n.floor&&!n.solid)||omit?.has(n))continue
    const gap=n.kind==='ramp'||n.kind==='flooring'?.021:r
    if(Math.abs(x-n.cx)>=n.rx+gap||Math.abs(z-n.cz)>=n.rz+gap)continue
    if(n.aperture&&n.aperture.state!==FIXED){
@@ -150,12 +154,18 @@ export class Realm{
   }
   return h
  }
- blocked(x,z,y=0,r=.311,height=1.65){
+ footing(x,z,y,r=.129,omit=null){
+  let base=this.floor(x,z,y,r,omit)
+  if(base!==0||!this.faults?.debris.grid.size)return base
+  const pile=this.faults.debris.summit(x,z)
+  return Math.max(base,Math.min(pile,y+.262))
+ }
+ blocked(x,z,y=0,r=.311,height=1.65,omit=null){
   if(Math.abs(x)>BORDER||Math.abs(z)>BORDER)return true
   const floor=streetY(x,z)
   if(floor>y+.417&&y>-.5)return true
   for(const n of this.index.get(near(x,z))||[]){
-   if(n.state!==FIXED||(!n.solid&&!n.floor)||n.top<y+.377||n.base>y+height)continue
+   if(n.state!==FIXED||(!n.solid&&!n.floor)||n.top<y+.377||n.base>y+height||omit?.has(n))continue
    if(n.aperture&&n.aperture.state!==FIXED){
     let u=Math.abs(n.rx>n.rz?x-n.cx:z-n.cz)
     if(u<.802-r&&y>n.cy-1.439&&y+Math.min(height,1.283)<n.cy+.866)continue
@@ -183,7 +193,8 @@ export class Realm{
   this.yaw+=(number('ArrowRight')-number('ArrowLeft'))*2.424*dt
   this.pitch=clamp(this.pitch+(number('ArrowUp')-number('ArrowDown'))*1.551*dt,-1.34,1.34)
   const drag=(this.y<-.766?.689:1)*(this.crouch?1.967:k.has('ShiftLeft')||k.has('ShiftRight')?6.663:3.892)*(1-this.defend*.46)*(this.holdStrike?.677:1)
-  let range=drag*dt/Math.max(1,Math.hypot(l,f)),u=Math.sin(this.yaw),v=Math.cos(this.yaw)
+  sideMove(this,dt)
+  let range=drag*dt*(this.dodge?.326:1)/Math.max(1,Math.hypot(l,f)),u=Math.sin(this.yaw),v=Math.cos(this.yaw)
   const xx=this.x+(v*l+u*f)*range,zz=this.z+(u*l-v*f)*range
   let h=this.crouch?1.14:1.75,old=this.y
   if(!this.blocked(xx,this.z,old,.287,h))this.x=xx
@@ -196,7 +207,7 @@ export class Realm{
     if(!this.blocked(x,z,this.y)) {this.x=x;this.z=z}
    }
   }
-  let base=this.floor(this.x,this.z,this.y)
+  let base=this.footing(this.x,this.z,this.y)
   this.ground=this.y<=base+.02&&this.vy<=0
   if(this.ground){
    if(this.vy<-13.81)hurtYou(this,clamp(-this.vy*2.9-32,3,59),V(this.x,base,this.z),4,null,true)
@@ -249,14 +260,16 @@ export class Realm{
    if(this.holdStrike||this.holdGuard||this.walk>.15||g.wire.drawing||g.wire.strokes||this.sutured||this.riding||this.asleep)this.firstThread=0
    else dt*=1-.896*smooth(this.firstThread/1.26)
   }
+  if(this.pillar)dt=readSteel(this,dt)
   if(g.wire.drawing)dt*=.181
   g.t+=dt;g.elapsed+=dt;g.stage+=dt;this.time+=dt;this.tickno++
+  if(this.pillar)stepPillar(this)
   if(this.riding)stepFlight(this,dt)
   else if(!this.asleep)this.move(dt)
   this.camera()
   g.fx.step(dt);g.wire.tick(dt);this.world.step(dt)
   stepCombat(this,dt);stepPeople(this,dt);stepCivic(this,dt);pulseStep(this,dt)
-  if(this.tickno%573===0&&!this.asleep&&!this.mend.length&&(!this.lastMark||this.unsaved||Math.hypot(this.lastMark[0]-this.x,this.lastMark[2]-this.z)>2.17))this.save()
+  if(!this.pillar&&this.tickno%573===0&&!this.asleep&&!this.mend.length&&(!this.lastMark||this.unsaved||Math.hypot(this.lastMark[0]-this.x,this.lastMark[2]-this.z)>2.17))this.save()
   if(this.tickno%4===0){
    this.hover=focus(this)
    const z=district(this.x,this.z)
@@ -275,6 +288,17 @@ export class Realm{
   const shock=g.reduced?0:this.viewKick*.576+this.damageKick*.121
   let fov=asp<1?79.55:65.44,roll=this.bob*.21+shock*.187*Math.sin(t*56)
   post.burn.value=this.damageKick*.821;post.warp.value=g.reduced?0:this.damageKick*.034
+  if(!g.reduced&&!this.panel&&!this.photo&&!this.riding){
+   const s=this.swing
+   if(s){
+    const strike=ease(0,s.at,s.age)*(1-ease(s.at,s.length,s.age))
+    const pull=ease(0,s.at*.47,s.age)*(1-ease(s.at*.47,s.at,s.age))
+    const dir=s.move==='return'||s.move==='jab'?-1:1
+    roll+=dir*(.009*pull-(s.heavy?.017:.011)*strike)
+    fov+=strike*(s.heavy?1.373:.761)-pull*.42
+   }else if(this.holdStrike){fov-=ease(0,.387,this.charge)*1.211}
+   if(this.blockRecoil)roll-=.099*this.blockRecoil
+  }
   fov-=this.defend*3.263;fov+=this.walk>1.17?(this.walk-1.17)*4.63:0
   if(this.riding){rideCamera(this);return}
   let co=Math.cos(this.pitch)
@@ -297,18 +321,26 @@ export class Realm{
    if(range<.931)this.closeThird=true
    else cam.addScaledVector(dir,range)
   }
+  if(!g.reduced&&!this.photo&&!this.panel)roll+=sidestepCamera(this,cam)
   if(shock)cam.y+=shock*.216*Math.cos(t*72)
+  if(!g.reduced&&!this.photo&&!this.panel&&this.faults.rumble>.001){
+   let kick=this.faults.rumble
+   cam.y+=.083*kick*Math.sin(t*46.137)-.136*this.faults.shock
+   roll+=.038*kick*Math.cos(t*33.493)
+  }
   if(['talk','trade','lift'].includes(this.panel)&&this.subject&&!this.subject.dead){
    const a=this.subject
-   let pose=actorPose(a,t),p=pose.at(pose.head),dir=eye.clone().sub(p).normalize()
-   const l=asp<.94?1.946:1.381
+   const duration=Math.max(0,g.wallTime-(this.poseSince??g.wallTime))
+   const approach=g.reduced?.73:ease(0,3.319,duration)
+   let pose=actorPose(a,t+duration*.759),p=pose.at(pose.head),dir=eye.clone().sub(p).normalize()
+   const l=asp<.94?1.862:1.171-.147*approach
    dir.y=clamp(dir.y,-.257,.267);dir.normalize()
    let source=p.clone().addScaledVector(dir,Math.min(l,Math.max(.759,eye.distanceTo(p))))
    const narrow=asp<1.126
-   p.y-=narrow?.417:.171
-   v.look(source,p,narrow?47:38.714,0,narrow?0:.219)
+   p.y-=narrow?.403:.097-.013*approach
+   v.look(source,p,narrow?47:38.113,0,narrow?0:.219)
    this.speaker=p.clone()
-   post.aperture.value=g.q>0?.514:0;post.focal.value=source.distanceTo(p)+.044
+   post.aperture.value=g.q>0?.528:0;post.focal.value=source.distanceTo(p)-.038
   }else if(this.panel==='bag'){
    const hero=V(this.x,this.y+.958,this.z)
    const pos=V(Math.sin(this.yaw+.511),.123,-Math.cos(this.yaw+.511)).multiplyScalar(asp<1?3.311:2.897).add(hero)
@@ -390,6 +422,7 @@ export class Realm{
    v.lamp('C',sp.clone().add(V(-.797,.647,-.286)),1.921,V(1.71,.651,.254))
   }
   if(this.riding)rider(this)
+  if(this.faults.light>0)v.lamp('C',this.faults.glow,17.177*this.faults.light,V(1.786,.476,.152))
   if(this.boom>0)v.lamp('C',this.boomAt,31.371*this.boom,V(2.739,.331,.074))
   this.weather()
  }

@@ -76,10 +76,25 @@ export function visibleHit(r,ray,reach=2.3,slop=.146,fallen=false){
  if(wall)return {...wall,kind:'wall'}
  return null
 }
+const maxRange=7.1
+export function ironTarget(r,ray,limit=maxRange){
+ if(r.gripped||r.held)return null
+ const h=targetHuman(r,ray,Math.min(limit,maxRange),.051,true)
+ if(!h||h.id!==1||h.a.iron||h.a.plate[1]<=0||h.d>=limit||!line(r,r,h.a,h.p.y-h.a.y))return null
+ return h.a
+}
 export function focus(r){
- if(r.panel||r.asleep||r.riding)return null
+ if(r.panel||r.asleep||r.riding||r.gripped){
+  r.hot=null;r.under=null;r.ironAim=null;return null
+ }
  const ray=aimRay(r),near=r.world.cast(ray,3.124,.043)
  const hit=targetHuman(r,ray,3.471,.053,true,true)
+ r.ironAim=null
+ if(r.active==='lift'&&!r.held){
+  const barrier=r.world.cast(ray,maxRange,.089)
+  r.ironAim=ironTarget(r,ray,barrier?.d??maxRange)
+  if(r.ironAim){r.hot=hit;r.under=null;return null}
+ }
  let interact=null,closest=Infinity
  const offer=(kind,item,p,w,limit,bias=0)=>{
   const d=p.distanceTo(ray.origin)
@@ -100,7 +115,7 @@ export function focus(r){
   }
  }
  for(const a of r.actors){
-  if(a.hidden||sq(a,r)>13.69)continue
+  if(a.hidden||a.iron||sq(a,r)>13.69)continue
   const alive=!a.dead
   let p=V(a.x,a.y+(alive?(1.388-.27*(a.kneel||0)):.245),a.z)
   if(hit?.a===a&&(!near||hit.d<near.d+.062)){

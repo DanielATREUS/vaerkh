@@ -179,7 +179,7 @@ export function distant(bank){
  for(const pool of bank.pools.values()){
   if(!pool.shell&&pool.lod&&pool.lod.tris<pool.tris*.81)pool.shell=pool.lod
   const name=pool.name.replace(/^(far|low)\./,'')
-  if(/^(dustA|dustB|petitions|thornsGrass|ironRose|spools|nerve|pin\d|craft\d|coils|braid|clot|scrap|shard|fist|handL|grip|sinew|thread|needle|wingjoint|wingtip|tassel|brassPlate|censer|instrument\d|tendon|torn|broken|blood|bleed|step|braceStair|coldStorage|incubator|chapelLight|worktop)$/.test(name))pool.trim=true
+  if(/^(dustA|dustB|petitions|thornsGrass|ironRose|spools|nerve|pin\d|craft\d|coils|braid|clot|scrap|shard|fist|handL|grip|swordHand|leftSleeve|plateSleeve|metacarpus-?1|phalanx\d|spall\d|sinew|thread|needle|wingjoint|wingtip|tassel|brassPlate|censer|instrument\d|tendon|torn|broken|blood|bleed|step|braceStair|coldStorage|incubator|chapelLight|worktop)$/.test(name))pool.trim=true
  }
 }
 

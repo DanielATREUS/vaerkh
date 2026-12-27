@@ -1,7 +1,7 @@
 import {T,V,P,PI,TAU,Y,Z,Q,M,place,vec,quat,rot,aim,clamp,smooth,mix,ease,polar,tint,random,damp} from './forge.js'
 import {dist,sq,direction,angle,aimRay} from './sight.js'
 import {safeFoot} from './population.js'
-import {explosion,impact} from './civic.js'
+import {explosion,impact,throwPart} from './civic.js'
 import {drawBody} from './actors.js'
 import {gold,cyan,white,red,fire,steam} from './effects.js'
 import {BORDER} from './borough.js'
@@ -27,6 +27,7 @@ export function takeOff(r){
   r.note(r.say('Las alas aún se están formando','Her wings are still forming')+'  '+r.g.recovered+' / 80');return false
  }
  const a=r.air,g=r.g
+ if(r.held)throwPart(r,false)
  r.clear();r.active='strike';r.swing=null;r.holdStrike=false;r.attackTime=0;r.riding=true;r.crouch=false
  a.mode='mount';a.start=r.time;a.origin=V(r.x,r.y,r.z);a.from=g.view.camera.position.clone()
  a.fromQ=g.view.camera.quaternion.clone();a.p.set(r.x,Math.max(14.97,r.y+4.781),r.z)

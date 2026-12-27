@@ -1,6 +1,6 @@
-[![VÆRKH. Elia roars, a blade cuts through armour, a house falls and her wings take shape over the city.](preview.webp)](https://vaerkh.atreus.chatgpt.site/)
+[![VÆRKH. Elia roars. Two blades meet. A magnetic gauntlet throws the collector through the last pillar of a house.](preview.webp)](https://vaerkh.atreus.chatgpt.site/)
 
-[**Play in your browser**](https://vaerkh.atreus.chatgpt.site/) · [Watch the 59-second trailer](https://vaerkh.atreus.chatgpt.site/making-of/?lang=en) · [Astra Games](https://astra-games.ycombinator.com/g/vaerkh-26j) · [Creative and production prompts](PROMPTS.md) · [Offline download](https://vaerkh.atreus.chatgpt.site/making-of/VAERKH-offline.zip)
+[**Play in your browser**](https://vaerkh.atreus.chatgpt.site/) · [**Play The Last Pillar**](https://vaerkh.atreus.chatgpt.site/?duel=1&lang=en) · [Watch the 59-second trailer](https://vaerkh.atreus.chatgpt.site/making-of/?lang=en) · [Astra Games](https://astra-games.ycombinator.com/g/vaerkh-26j) · [Creative and production prompts](PROMPTS.md) · [Offline download](https://vaerkh.atreus.chatgpt.site/making-of/VAERKH-offline.zip)
 
 # VÆRKH
 
@@ -12,13 +12,21 @@ This is a bilingual 3D sandbox built with Codex, Three.js and WebGL 2. Original 
 
 ## Play
 
-Try this first. Talk to Iria with **E**, take her wire and press **5**. Start on her pulse, drag to Orso and release. Their wounds and their houses change places. Use **Other lives** in the pause menu to try the same moment another way.
+In the city, talk to Iria with **E**, take her wire and press **5**. Start on her pulse, drag to Orso and release. Their wounds and their houses change places. Use **Other lives** in the pause menu to try the same moment another way.
+
+**Try The Last Pillar.** Select **Duel** on the title screen, or open [the playable encounter](https://vaerkh.atreus.chatgpt.site/?lang=en&duel=1). Orso is standing between you and the last column of Iria’s house. The three openings give you different tools and a few seconds to act. You can move, change tools, leave, or play out the consequences anywhere in the district. Replaying a duel leaves all three saved lives intact.
+
+- **Magnet** — With your aim on Orso’s chest, click once to pull him in and again to throw him. A closed diamond means his path crosses the column. Right click to put him down. When the house falls, watch Iria.
+- **Steel** — Right click on the flash of his blade or tap the shield when it lights up. The first incoming strike briefly slows down. Aim at the helmet and click quickly to take it. Hold the attack for a heavy counter instead. An early block costs breath. A heavy blow still hurts through bare fists.
+- **Wire** — Drag from Iria’s pulse to Orso’s. Press 2 and cut across the diamond on the column. The same building falls. Watch whose heart stops this time. Open Q near the wreckage to call the pieces back with a mould and five scrap.
+
+**Start a life** to enter the full sandbox with empty hands and make your own choices.
 
 - **Move** with WASD. Look with the mouse. Drag to turn if the browser blocks pointer lock. Shift runs and Space jumps. Use V to change perspective.
-- **Act** with E. C crouches. C then E attempts a theft. F or a left click strikes. Hold to charge. A timed right click parries. H spends a vial.
+- **Act** with E. C crouches. C then E attempts a theft. F or a left click strikes. Tap in rhythm to chain cuts and a thrust. Hold to charge. A timed right click parries. H spends a vial.
 - **Choose tools** with Q. I opens gear. M opens a map where you can place a marker. J opens your ledger. K saves. Esc pauses. P opens the in-game camera.
 - **Use the wire** with 2 for a material cut or 5 to hear blood. Listening frees the pointer. Turn with the arrow keys or a middle-button drag. Draw across a vein to stun its owner. Start on a pulse marker and drag to another to swap wounds and houses. Release away from a second marker to cancel a join.
-- **Reshape the district** with 3 after finding the gauntlet or 4 after acquiring a mould. Turn with R and change plans with B or the wheel. The shield button or right click returns to melee.
+- **Reshape the district** with 3 after finding the gauntlet or 4 after acquiring a mould. A breastplate, a wall and a loose stone can all become projectiles. Turn with R and change plans with B or the wheel. The shield button or right click returns to melee.
 - **Free Elia** by bringing down the two belfries and breaking the eye of the rose window. G calls her once all 80 panes have reached her wings. Fly with WASD, climb with Space, descend with Shift and hold the primary action to breathe fire. G or E lands.
 
 On touch screens use the left pad for movement and the right side for looking. Tap a name to talk and use Actions for tools. When drawing a cut, look with two fingers. The opening, settings and instructions are available in Spanish and English. Turn off blood and flying limbs in Settings for a less graphic presentation. The functional loss of a limb still affects its owner.
@@ -57,20 +65,23 @@ window.game.realm.world.sites.map(house => house.owner)
 | --- | --- |
 | `realm`, `population`, `kin`, `deals`, `names` | Forty inhabitants, three factions, twenty linked stories, witness knowledge, identity theft, trade and recruitment |
 | `pulseMesh`, `pulse`, `sutures`, `ledger`, `futures` | A physical organ per house, occlusion-tested veins, nearest-stroke intersections and a persisted permutation of owners |
-| `actors`, `masks`, `combat`, `sight` | Hit capsules generated from the same pose as the mesh, separate plate and tissue states, detached parts, blood and dropped equipment |
-| `borough`, `houses`, `ruin`, `civic` | A directed support graph, falling rigid pieces, building plans, broken staircases, salvage, magnets and repairs |
+| `actors`, `features`, `masks`, `hands` | Four facial texture regions, facial proportions, eyelids, gaze, speech motion, wound reactions and jointed grips |
+| `combat`, `duel`, `fencing`, `sight` | Swept attacks against posed hit capsules and buildings, sidesteps, deflections, separate plate and tissue damage, equipment provenance |
+| `pillar`, `lodestone`, `ragdoll` | Three unsaved entry points into one simulation, a spring for a captured breastplate, predicted impacts and a 15-point body on death |
+| `borough`, `houses`, `ruin`, `civic` | A directed support graph, building plans, broken staircases and salvage |
+| `downfall`, `masonry`, `dust`, `settle`, `repair` | Hinged sections, separation under load, fracture surfaces, walkable debris and individual fragments returning to saved sockets |
 | `roads`, `traversal` | Ground pathfinding, revision after damage and explicit routes through each surviving staircase |
 | `wire`, `fracture`, `echo` | A camera-space gesture, world-space tests and bounded mesh splitting with new cut surfaces and branching time in the laboratory |
 | `anatomy`, `beast`, `wing`, `roost` | Procedural animal anatomy, 80 unique pane sockets, articulated membranes, flight and fire |
 | `forge`, `far`, `render`, `effects` | Indexed meshes, instancing, distance-dependent detail, lighting, wet surfaces, shadows and fog |
-| `sound`, `interface`, `handsOn`, `streets` | A stereo mix, mouth motion from speech amplitude, camera controls, bilingual menus and adaptive controls |
+| `sound`, `interface`, `handsOn`, `streets` | A stereo mix, mouth motion from filtered voice samples, camera controls, bilingual menus and adaptive controls |
 
 Buildings use authored parts and a connectivity model. A few beams can carry a load until the last route to the ground disappears. It is an interactive structural approximation. The engine does not model real construction or material safety. The most visible cut bodies receive a new surface within a per-stroke geometry budget. Background reactions and distant pieces use cheaper rigid fragments.
 
 
 ## Reproduce the checks
 
-These are optional, local browser tests against the game itself. A browser with working WebGL 2 is required. Install Playwright separately if you want to run the suite.
+The 19 suites are optional, local browser tests against the game itself. A browser with working WebGL 2 is required. Install Playwright separately if you want to run the suite.
 
 ```sh
 npm install --no-save playwright
@@ -78,10 +89,10 @@ npx playwright install chromium
 npm test
 ```
 
-To use an installed Chromium-based browser, set `CHROMIUM_PATH` to its executable. Pass test names to run a subset such as `npm test -- suture kin routes`. The script builds a temporary inspection version, checks the game through its own simulation and restores a release build on exit. The tests stage particular world states to exercise collisions, ownership, pursuit, conversation, save/load and damage deterministically. They do not measure graphics performance or real hardware compatibility.
+To use an installed Chromium-based browser, set `CHROMIUM_PATH` to its executable. Pass test names to run a subset such as `npm test -- pillar fencing lodestone`. The script builds a temporary inspection version, checks the game through its own simulation and restores a release build on exit. The tests stage particular world states to exercise collisions, ownership, pursuit, conversation, save/load and damage deterministically. They do not measure graphics performance or real hardware compatibility.
 
 ## Credits and distribution
 
-The characters, story and city are original. The art direction included a user-supplied armour reference, which is not distributed in this package. The models are generated from the geometry code. The built-in recordings and material maps are already included. No account identifiers or voice profiles are required.
+The characters, story and city are original. The art direction included a user-supplied armour reference, which is not distributed in this package. The models are generated from the geometry code. The built-in recordings, five material maps and three duel stills captured in the game are included. No account identifiers or voice profiles are required.
 
 Third-party notices are in [licenses](licenses/). Three.js is distributed under MIT. Cinzel, Barlow Semi Condensed and EB Garamond are distributed under the SIL Open Font License. Those terms apply to their respective components. The project is shared for inspection and local play. No additional licence is granted here for the original characters, music, voice recordings or art.

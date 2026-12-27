@@ -7,6 +7,7 @@ import * as sight from './sight.js'
 import * as actors from './actors.js'
 import * as pulse from './pulse.js'
 import * as roads from './roads.js'
+import * as fencing from './fencing.js'
 
 const startup=document.getElementById('startup'), world=document.getElementById('world')
 let stopped=false
@@ -27,7 +28,7 @@ function run(){
  const manual=__CHECK__&&new URLSearchParams(location.search).has('qa')
  if(__CHECK__){
   let last=0
-  window.game=game;window.ui=ui;window.qa={goods,combat,edifice,sight,actors,pulse,roads}
+  window.game=game;window.ui=ui;window.qa={goods,combat,edifice,sight,actors,pulse,roads,fencing}
   window.frame=(t=1.5,mode='menu',re={})=>{
    if(re.lang){ui.lang=game.lang=re.lang;ui.draw()}
    if(re.quality!==undefined){ui.performance=re.quality;ui.resize()}

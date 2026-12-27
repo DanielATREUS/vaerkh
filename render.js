@@ -52,7 +52,8 @@ function weatherMap(){
 }
 const vert=shader`
 attribute vec3 aTint,aProps;attribute vec4 iFX;
-varying vec3 wp,wn,paint,props,local,detailNormal;varying vec4 fx;
+varying vec3 wp,wn,paint,props,local,detailNormal;varying vec4 packet;
+#define fx packet
 varying vec4 shadowCoord;
 uniform mat4 shadowVP;
 uniform float clockTime;
@@ -64,27 +65,53 @@ void main(){
   float beat=exp(-pow(abs(phase-.217)*22.,2.))+.57*exp(-pow(abs(phase-.404)*27.,2.));
   p.xyz*=1.+vec3(.086,.042,.113)*beat*(1.-smoothstep(.497,.831,abs(p.y)));
  }
+ if(iFX.w>-25. && iFX.y<-.204){
+  float loss=clamp(-iFX.y-.2,0.,1.);
+  float seam=p.y+.713*p.x-.111*p.z;
+  float dent=(1.-smoothstep(.0,.11,abs(seam)))*smoothstep(.0,.27,p.z);
+  p.z-=.031*loss*dent;
+  p.y-=.027*loss*loss*step(seam,0.)*smoothstep(.07,.31,p.z);
+ }
  if(iFX.w>=9.98 && iFX.w<=11.01){
   float x=abs(p.x);
-  float mask=smoothstep(.096,.171,x)*(1.-smoothstep(.574,.756,x))*smoothstep(.423,.697,p.z);
-  float y=p.y-.092-.149*(x-.411);
-  float pressure=clamp(iFX.w-10.,0.,1.)*.958;
-  p.y-=pressure*mask*(1.-smoothstep(.142,.29,abs(y)))*(y+.044);
-  // Preserve the rivets at the cheek. Rotate the jaw and pull the lip seam
-  // open with energy read from the isolated dialogue bus.
-  float jaw=iFX.y*(1.-smoothstep(.18,.593,x))*smoothstep(.33,.86,p.z);
-  float lower=1.-smoothstep(-.73,-.665,p.y+.032*p.x*p.x);
-  float slice=1.-smoothstep(.017,.226,abs(p.y+.698));
-  p.z-=jaw*(lower*.054+slice*.025);
-  p.y+=jaw*(slice*.026-lower*.117);
-  // Individual proportions are carried with a borrowed face.
-  float faceId=max(0.,floor(iFX.z+.5));
+  float mask=smoothstep(.147,.217,x)*(1.-smoothstep(.611,.711,x))*smoothstep(.416,.691,p.z);
+  float y=p.y-.092-.067*(x-.411);
+  float pressure=clamp(iFX.w-10.,0.,1.);
+  float brow=(1.-smoothstep(.02,.292,abs(p.y-.303)))*mask;
+  float mood=clamp(floor(.5-iFX.x),0.,2.);
+  float purse=clamp((-iFX.x-mood)*2.174,0.,1.);
+  float sore=1.-abs(mood-1.);
+  float anger=max(0.,mood-1.);
+  p.y+=brow*(.057*sore-.118*anger)*(.722-x)*2.1;
+  float shut=clamp(pressure+.091*sore+.117*anger,0.,1.);
+  if(abs(aProps.z+.966)<.004){
+   p.y-=(y+.017)*shut;
+   p.z-=.078*smoothstep(.62,1.,shut);
+  }else if(abs(aProps.z+.92)>.003){
+   p.y-=mask*(1.-smoothstep(.061,.177,abs(y)))*shut*(y+.017);
+   p.z+=.021*shut*mask*(1.-smoothstep(.061,.147,abs(y)));
+  }
+  // The seam opens on the isolated voice bus. Skin stretches over the jaw.
+  float jaw=iFX.y*(1.-smoothstep(.224,.553,x))*smoothstep(.33,.86,p.z);
+  float lower=1.-smoothstep(-.713,-.685,p.y+.077*p.x*p.x);
+  float slice=1.-smoothstep(.017,.211,abs(p.y+.698));
+  float mouthBand=slice*(1.-smoothstep(.26,.556,x))*smoothstep(.49,.84,p.z);
+  p.z+=purse*mouthBand*.057-jaw*(lower*.054+slice*.026);
+  p.x*=1.+(.071*iFX.y-.264*purse)*mouthBand;
+  p.y+=brow*(.024*iFX.y-.013*purse);
+  p.y+=jaw*(slice*.026-lower*.139);
+  if(abs(aProps.z+.989)<.002){
+   p.y+=jaw*((aTint.y-1.)*.142+lower*.139);
+   p.z+=.029*jaw;
+  }
+  p.y-=.036*sore*slice*smoothstep(.17,.359,x)*(1.-smoothstep(.36,.491,x));
+  float faceId=max(0.,floor(iFX.z));
   float chin=sin(faceId*3.527+.84);
   float mouth=cos(faceId*2.186+.29);
   float cheeks=sin(faceId*7.932+.12);
   float fade=1.-smoothstep(-1.05,-.21,p.y);
-  p.y+=fade*(.085*chin+.031);
-  p.x*=1.+.096*fade*cheeks+.042*mouth*(1.-smoothstep(-.77,.091,p.y));
+  p.y+=fade*(.065*chin-.019);
+  p.x*=1.+.094*fade*cheeks+.037*mouth*(1.-smoothstep(-.77,.091,p.y));
   p.z+=smoothstep(.781,.991,p.z)*(.034*mouth+.071*cos(faceId*6.867+2.617)*(1.-smoothstep(.061,.337,x))*(1.-smoothstep(.083,.32,abs(p.y+.188))));
   p.y+=.028*cheeks*p.x*(1.-smoothstep(.414,1.01,abs(p.y)));
  }
@@ -99,9 +126,15 @@ void main(){
  wn=normalize(n*((normal+vec3(.0000003,.0000004,.0000001))/vec3(dot(n[0],n[0]),dot(n[1],n[1]),dot(n[2],n[2]))));
  paint=aTint;props=aProps;fx=iFX;local=position;detailNormal=normal;
  if(iFX.w>9.98&&iFX.w<11.01){
-  fx.y=0.;fx.z=0.;
-  float lip=(1.-smoothstep(.009,.051,abs(position.y+.699+.032*position.x*position.x)))*(1.-smoothstep(.153,.362,abs(position.x)))*smoothstep(.81,.939,position.z);
-  paint*=1.-lip*min(1.,iFX.y*3.)*.961;
+  fx.xyz=vec3(0.);
+  if(abs(aProps.z+.966)<.004)fx.w=11.6+fract(iFX.z)-.5;
+  if(abs(aProps.z+.989)<.002)fx.w=12.+min(.94,iFX.y);
+  float lip=(1.-smoothstep(.008,.035,abs(position.y+.699+.041*position.x*position.x)))*(1.-smoothstep(.171,.354,abs(position.x)))*smoothstep(.777,.925,position.z);
+  if(aProps.z>-.931&&aProps.z<-.91)paint.b*=1.-lip*min(1.,iFX.y*3.)*.961;
+ }
+ if(iFX.w< -25.){
+   // Object coordinates in metres, so the scar follows the wall as it turns.
+   fx.xyz=position*vec3(length(m[0].xyz),length(m[1].xyz),length(m[2].xyz))-iFX.xyz;
  }
  shadowCoord=shadowVP*vec4(wp+wn*.024,1.);
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
@@ -130,13 +163,14 @@ float fogDeck(vec3 eye,vec3 world){
 }
 `
 const frag=shader`
-varying vec3 wp,wn,paint,props,local,detailNormal;varying vec4 fx,shadowCoord;
+varying vec3 wp,wn,paint,props,local,detailNormal;varying vec4 packet,shadowCoord;
+vec4 fx;
 uniform sampler2D depthLight,weather,scaleMap,carveMap;
 uniform vec3 key;
 uniform vec4 lightA,lightB,lightC;
 uniform vec3 colA,colB,colC;
 uniform float shadowOn,shadowPixel,museum;
-uniform sampler2D setts,mirrorMap,vitrail;
+uniform sampler2D setts,mirrorMap,vitrail,foundry;
 uniform mat4 mirrorVP;
 uniform float streets,reflectingPass,reflected,drizzle;
 uniform vec4 footfall[4];
@@ -283,6 +317,7 @@ vec3 keratin(vec3 n,vec3 v,float dist){
  return max(vec3(0.),c);
 }
 void main(){
+ fx=packet.w< -25.?vec4(0.):packet;
  vec3 n=normalize(wn+vec3(.0000001));vec3 v=normalize(cameraPosition-wp);
  if(dot(v,n)<0.)n=-n;
  float dist=length(wp-cameraPosition);
@@ -294,6 +329,7 @@ void main(){
   gl_FragColor=vec4(mix(skin,haze(-v)*(.739+.13*thick),clamp(fade,0.,.999)),1.);
   return;
  }
+ vec3 unperturbed=n;
  vec3 projections=abs(detailNormal);
  vec2 uv=projections.z>max(projections.x,projections.y)?local.xy:(projections.x>projections.y?local.zy:local.xz);
  uv+=vec2(dot(local,vec3(.11,.141,.129)),dot(local,vec3(.087,.131,.11)));
@@ -369,6 +405,28 @@ void main(){
    tint+=vec3(.052,.031,.011)*crack*patina.g;
    rough=.51+.168*wear.r;
  }
+ bool livingSkin=props.b<-.912&&props.b>-.939;
+ bool ocular=abs(props.b+.966)<.004;
+ if(livingSkin){
+  vec3 skinAt=texture2D(foundry,paint.rg).rgb;
+  vec3 scatter=vec3(.923,.859,.824);
+  vec2 grainUV=local.xy*vec2(1.151,1.318)+local.z*.077;
+  vec4 pore=texture2D(grain,grainUV);
+  float edge=smoothstep(.021,.527,local.z);
+  vec3 base=mix(vec3(.244,.194,.154),skinAt,edge);
+  float crest=1.-smoothstep(.039,.106,abs(local.y+.692));
+  float mouth=crest*(1.-smoothstep(.19,.378,abs(local.x)));
+  float fore=smoothstep(.367,.94,local.y);
+  float eyeShadow=1.-smoothstep(.031,.28,length((vec2(abs(local.x),local.y)-vec2(.418,.116))*vec2(.71,1.)));
+  tint=base*base*scatter*paint.b*(.961+.112*pore.r);
+  tint*=1.-.323*fore-.139*eyeShadow;
+  tint+=vec3(.024,.006,.003)*smoothstep(.16,.42,skinAt.r)*(.677+.323*pore.r);
+  metal=.025;
+  rough=.561-.183*mouth+.067*(pore.r-.5)-.081*drop;
+  n=normalize(unperturbed+sideT*(pore.g-.5)*.084+upT*(pore.b-.5)*.06+drop*(sideT*(beadMap.r-.5)+upT*(beadMap.g-.5))*.17);
+  stroke=0.;ceramic=.0;copper=.0;
+ }
+ if(ocular){n=unperturbed;metal=.054;rough=.144;stroke=0.;ceramic=.0;}
  float u=clamp(dot(n,v),0.,1.);float f=pow(1.-u,4.);
  vec3 R=reflect(-v,n);
  float glossy=18.+449.*pow(1.-rough,2.77);
@@ -421,7 +479,8 @@ void main(){
  fil=mix(fil,vec3(1.,.038,.004),copper*.42);
  if(paint.r>paint.b+.141)fil.gb*=vec2(.35,.29);
  vec3 bulb=fil*emission*(.14+.62*bead)*(.85+.07*sin(clockTime*6.+wp.x*6.)+.14*wear.g);
- c+=mix(bulb,vec3(.078,.566,.657)*emission*(.234+bead*.39),fx.y)+fx.y*vec3(.003,.031,.04)*(1.+f*2.);
+ float summoned=max(0.,fx.y);
+ c+=mix(bulb,vec3(.078,.566,.657)*emission*(.234+bead*.39),summoned)+summoned*vec3(.003,.031,.04)*(1.+f*2.);
  c+=fx.x*vec3(2.61,.327,.072)*(1.+f*1.6)+fx.z*vec3(.171,.688,.824)*(.23+2.2*f);
  if(fx.w<-1.5){
    float mass=dot(c,vec3(.236,.643,.121));
@@ -429,14 +488,21 @@ void main(){
    c+=vec3(.021,.071,.087)*pow(f,1.3)*(.26+patina.r);
   }else if (fx.w<-.5){
    float glow=dot(bulb,vec3(.774,.637,.417));
-   c=max(c-bulb,vec3(0.))*vec3(1.243,.617,.594)+vec3(1.03,.026,.004)*glow;
-   c+=vec3(.267,.021,.007)*f*(.348+max(0.,dot(n,sun)));
+   if(streets>.5){
+    float gold=smoothstep(.031,.163,paint.r-paint.b);
+    c=max(c-bulb,vec3(0.))*mix(vec3(.439,.583,.637),vec3(.811,.713,.527),gold);
+    c+=vec3(.079,.193,.227)*f*(.146+max(0.,dot(n,sun)));
+    c+=vec3(1.287,.081,.013)*glow;
+   }else{
+    c=max(c-bulb,vec3(0.))*vec3(1.243,.617,.594)+vec3(1.03,.026,.004)*glow;
+    c+=vec3(.267,.021,.007)*f*(.348+max(0.,dot(n,sun)));
+   }
   }else if(fx.w<=1.)c=mix(c,c*vec3(.15,.239,.36),fx.w);
+ vec3 L=vec3(0.);
  if(streets>.5){
    float wetGround=1.-step(.012,abs(props.z+1.41));
    float canal=1.-step(.012,abs(props.z+1.34));
    float blood=1.-step(.012,abs(props.z+1.46));
-   vec3 L=vec3(0.);
    if(dist<45.){
     for(int h=0;h<7;h++)L+=light(lamps[h],pigment[h],n,R,glossy);
    }
@@ -518,6 +584,45 @@ void main(){
     c+=vec3(.118,.187,.246)*foam*blend*(.441+.56*canal);
     if(abs(wn.y)<.25)c=vec3(.014,.019,.027);
    }
+   if(packet.w< -25.){
+    float packedState=-packet.w-32.;
+    float damage=floor(packedState*.5)*.07142857;
+    float hot=mod(packedState,2.);
+    vec3 impact=packet.xyz;
+    vec2 patchUV=vec2(impact.x-.767*impact.z,impact.y+.36*impact.z);
+    float radius=length(impact);
+    vec4 flaw=texture2D(grain,patchUV*vec2(.781,1.13));
+    float angle=atan(patchUV.y,patchUV.x+.00001);
+    float crack=abs(sin(angle*3.0+1.91*flaw.r+.79*flaw.g+radius*.361));
+    float zone=1.-smoothstep(.057,.274+.591*damage,radius+flaw.b*.154);
+    float path=zone*(1.-smoothstep(.022,.051+.036/(radius+.016),crack));
+    float rim=zone*(1.-smoothstep(.06,.232,abs(crack-.191)))+zone*.191;
+    float fracture=clamp(path+zone*(1.-smoothstep(.061,.291,radius)),0.,1.);
+    c*=1.-fracture*.926;
+    c+=rim*vec3(.154,.127,.091)*(.637+sh)*(.311+flaw.a);
+    c+=vec3(3.11,.459,.028)*hot*fracture*(.53+.47*flaw.g);
+   }
+   if(fx.y<-.18){
+    // Cool lacquer, directional striations and wear measured from the exact
+    // durability of the piece, including damage carried over through theft.
+    float loss=clamp(-fx.y-.2,0.,1.);
+    vec2 ironUV=local.xy+local.z*vec2(.361,-.287);
+    vec4 file=texture2D(grain,ironUV*vec2(.464,2.911));
+    float warm=smoothstep(.061,.192,paint.r-paint.b);
+    c*=mix(vec3(.732,.816,.916),vec3(.936,.894,.791),warm)*(.849+.269*file.a);
+    c+=vec3(.086,.139,.174)*pow(f,2.33)*max(0.,dot(n,normalize(vec3(-.72,.34,-.53))));
+    if(loss>.025){
+     float etch=local.y+.714*local.x-.114*local.z;
+     float mark=abs(etch+(file.r-.51)*.039);
+     float gouge=1.-smoothstep(.002,.011+.016*loss,mark);
+     float chips=smoothstep(.648-.186*loss,.787-.159*loss,file.b)*(1.-smoothstep(.02,.109,mark));
+     float lips=1.-smoothstep(.001,.008,abs(mark-(.012+.019*loss)));
+     float exposed=smoothstep(.263,.814,loss);
+     c*=1.-.86*clamp(gouge+.614*chips,0.,1.);
+     c+=vec3(.233,.214,.185)*lips*loss*(.419+file.g);
+     c+=vec3(.711,.049,.004)*gouge*exposed*(.474+.526*file.b);
+    }
+   }
    if(fx.w>13. && local.y>.122){
     float saturation=clamp(fx.w-13.,0.,1.);
     vec2 knife=local.xy*vec2(.831,.47);
@@ -550,7 +655,7 @@ void main(){
     float volume=.826-decay-.435*(sett-.331)+.51*(brine.r-.497)+.237*(flake.g-.513);
     if(puddle>.5&&volume<.014)discard;
     float thickness=mix(.693,smoothstep(.018,.511,volume),puddle);
-    vec3 dye=mix(vec3(.151,.0037,.0034),vec3(.069,.00082,.0016),thickness);
+    vec3 dye=mix(vec3(.119,.0037,.0034),vec3(.048,.00082,.0016),thickness);
     dye*=mix(.67,1.19,smoothstep(.144,.414,sett));
     c=dye*(.261+.753*brine.g+.372*flake.r+.146*sh)+dye*(L+pt)*.149;
     c+=max(vec3(0.),white)*.091+vec3(.112,.034,.027)*f;
@@ -567,6 +672,46 @@ void main(){
   float inner=smoothstep(.35,.68,.5*wear.r+.27*patina.r+.23*scuff.r);
   float heat=clamp(fx.w-1.05,0.,1.);
   c=vec3(.093,.036,.018)*(.51+inner)+vec3(3.616,.281,.03)*heat*(.31+1.17*inner)+vec3(1.,.876,.413)*pow(heat*inner,3.);
+ }
+ if(livingSkin){
+  // Broad, wrapped key on warm skin, much softer than polished ceramics.
+  vec3 baseLight=vec3(.274,.276,.281)+.643*kcol*max(0.,(.379+dot(n,key))*.721)+pt*.277;
+  vec3 scatter=vec3(.091,.027,.014)*(1.-max(0.,dot(n,key)))*(.47+sh*.534);
+  float occ=(1.-smoothstep(.793,1.06,abs(local.x))*.861)*(1.-smoothstep(.491,1.174,local.y)*.563);
+  vec3 soft=tint*(baseLight+scatter+L*.237);
+  c=mix(c,soft,.664)+.036*white+f*vec3(.031,.067,.083);
+  c*=occ;
+ }
+ if(ocular){
+  vec2 sph=vec2((paint.x-.5)*.422*sign(local.x),local.y-.094);
+  sph.x-=.123*(fx.w-11.6);sph.y-=.006;
+  float radial=length(sph);
+  float a=atan(sph.y,sph.x);
+  float fibre=texture2D(grain,vec2(a*.221,radial*1.976)).g;
+  float ring=1.-smoothstep(.072,.081,radial);
+  vec3 iris=mix(vec3(.031,.063,.052),vec3(.087,.043,.019),smoothstep(.11,.82,paint.z))*(.43+fibre*1.482);
+  iris+=vec3(.167,.076,.026)*exp(-abs(radial-.039)*126.)*(.421+fibre);
+  iris*=1.-smoothstep(.064,.077,radial)*.761;
+  iris*=smoothstep(.028,.036,radial);
+  vec3 whites=vec3(.194,.165,.141)*(.479+.521*smoothstep(.041,.44,paint.x))*(1.-.411*smoothstep(.667,.984,paint.x));
+  whites+=vec3(.014,.001,.001)*(1.-smoothstep(.077,.191,paint.y));
+  whites*=1.-.31*smoothstep(.389,.774,paint.y);
+  float border=smoothstep(.001,.261,paint.y)*(1.-smoothstep(.511,.97,paint.y)*.799);
+  c=mix(whites,iris,ring)*border*(vec3(.374)+diff*.37+pt*.34);
+  c+=vec3(.32,.44,.49)*pow(max(0.,dot(R,normalize(vec3(-.278,.783,.629)))),71.)*.468;
+  c+=vec3(.824,1.031,1.144)*(1.-smoothstep(.003,.011,distance(sph,vec2(-.026,.026))))*border;
+  c+=vec3(.426,.221,.103)*(1.-smoothstep(.001,.006,distance(sph,vec2(.031,.014))))*border;
+ }
+ if(abs(props.b+.977)<.002)c=paint*paint*(.34+.42*sh+.141*max(0.,dot(n,key)));
+ if(abs(props.b+.989)<.002){
+  float tooth=fract((paint.x-.5)*8.+.016);
+  float mouthAge=clamp(fx.w-12.,0.,1.);
+  float space=abs(paint.x-.5);
+  float lipVisible=space*space*2.7;
+  float crowns=smoothstep(.713+lipVisible,.788+lipVisible,paint.y)*smoothstep(.196,.756,mouthAge)*(1.-smoothstep(.937,.994,tooth));
+  float crownShade=(.643+.357*sin(3.14*tooth))*(1.-smoothstep(.813,1.,paint.y));
+  float tongue=smoothstep(.066,.196,paint.y)*(1.-smoothstep(.237,.461,paint.y))*(1.-smoothstep(.043,.39,space));
+  c=vec3(.009,.0013,.001)+vec3(.227,.161,.117)*crowns*crownShade+vec3(.063,.015,.013)*tongue*mouthAge;
  }
  float height=fogDeck(cameraPosition,wp);
  float a=1.-exp(-mist*height*max(0.,dist-6.)*(.25+.011*dist));
@@ -658,6 +803,7 @@ uniform float focal,aperture,sever,chasm;
 uniform float scattering;
 uniform sampler2D grain;
 uniform mat4 rayMatrix;
+uniform float edgeFilter;
 uniform vec3 origin;uniform float time,contrast,exposure,vignette,burn,warp,shadowAO,amount,grainPower,studio,listening;
 float hash(vec2 p){return fract(52.982*.01*100.*fract(dot(p,vec2(.06711056,.00583715))));}
 vec3 tonemap(vec3 x){
@@ -669,11 +815,35 @@ vec3 halo(vec2 uv,float lod){
  return (textureLod(bloom,uv+off,lod).rgb+textureLod(bloom,uv-off,lod).rgb+
    textureLod(bloom,uv+vec2(off.x,-off.y),lod).rgb+textureLod(bloom,uv+vec2(-off.x,off.y),lod).rgb)*.25;
 }
+float guide(vec3 col){
+ float y=dot(col,vec3(.236,.643,.121));
+ return y/(y+.167);
+}
+vec3 antialias(vec3 centre,vec2 uv){
+ // Use tone-compressed luma to estimate the local edge tangent. Limit the
+ // reconstruction to a narrow tonal neighbourhood to preserve fine etching.
+ vec2 dx=vec2(pixel.x,0.),dy=vec2(0.,pixel.y);
+ vec3 w=textureLod(hdr,uv-dx,0.).rgb,e=textureLod(hdr,uv+dx,0.).rgb;
+ vec3 n=textureLod(hdr,uv+dy,0.).rgb,s=textureLod(hdr,uv-dy,0.).rgb;
+ float C=guide(centre),W=guide(w),E=guide(e),N=guide(n),S=guide(s);
+ float high=max(max(W,E),max(N,S)),low=min(min(W,E),min(N,S));
+ float span=max(high,C)-min(low,C);
+ if(span<.082+.077*high)return centre;
+ vec2 dir=vec2(S-N,E-W);
+ dir*=1./max(.172,max(abs(dir.x),abs(dir.y)));
+ vec2 step0=dir*pixel*.72;
+ vec3 t=(textureLod(hdr,uv-step0,0.).rgb+textureLod(hdr,uv+step0,0.).rgb)*.5;
+ float deviation=abs(C-(N+S+W+E)*.25)/max(span,.063);
+ float strength=smoothstep(.057,.493,span);
+ vec3 soft=mix(t,(n+s+w+e)*.25,.04+.162*smoothstep(.3,.997,deviation));
+ return mix(centre,soft,.764*strength);
+}
 void main(){
  vec2 uv=vUV,q=uv-.5;
  float len=length(q);
  uv+=q*warp*sin(len*37.-time*19.)*.013;
  vec3 raw=texture2D(hdr,uv).rgb;
+ if(edgeFilter>.5)raw=antialias(raw,uv);
  float nearZ=zAt(uv);
  float grit=hash(gl_FragCoord.xy+fract(time)*798.);
  if(aperture>0.){
@@ -791,6 +961,10 @@ export class Renderer {
   glass.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
   if(glass.image.complete)glass.needsUpdate=true
   else glass.image.addEventListener('load',()=>{glass.needsUpdate=true})
+  const portrait=new T.Texture(document.getElementById('foundry'))
+  portrait.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())
+  if(portrait.image.complete)portrait.needsUpdate=true
+  else portrait.image.addEventListener('load',()=>{portrait.needsUpdate=true})
   const paving=new T.Texture(document.getElementById('setts'))
   paving.wrapS=paving.wrapT=T.MirroredRepeatWrapping;paving.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
   if(paving.image.complete)paving.needsUpdate=true
@@ -799,7 +973,7 @@ export class Renderer {
   camera.layers.enable(1);this.lightCam.layers.enable(2);this.refCam.layers.enable(2)
   this.reflectTick=0
   let u=this.u={
-   streets:data(0),vitrail:data(glass),setts:data(paving),mirrorMap:data(carving),mirrorVP:data(M()),reflected:data(0),reflectingPass:data(0),drizzle:data(1),
+   streets:data(0),foundry:data(portrait),vitrail:data(glass),setts:data(paving),mirrorMap:data(carving),mirrorVP:data(M()),reflected:data(0),reflectingPass:data(0),drizzle:data(1),
    planeY:data(0),footfall:data(Array.from({length:4},()=>new T.Vector4(0,0,-88,0))),
    lamps:data(Array.from({length:7},()=>new T.Vector4(0,0,0,0))),pigment:data(Array.from({length:7},()=>V())) ,
    scaleMap:data(skin),carveMap:data(carving),
@@ -813,7 +987,7 @@ export class Renderer {
   const opts={depthTest:false,depthWrite:false}
   flat(this.skyScene,surface(screen,sky,u,opts))
   let v=this.post={chasm:u.chasm,scattering:data(0),origin:data(camera.position),grain:u.grain,rayMatrix:u.rayMatrix,sever:data(0),focal:data(6),aperture:data(0),hdr:data(this.hdr.texture),bloom:data(this.halo.texture),distMap:data(depthTex),pixel:data(new T.Vector2()),time:data(0),
-    vignette:data(.661),contrast:data(1.064),exposure:data(.697),burn:data(0),warp:data(0),shadowAO:data(1),sunSpot:data(V()),amount:data(.367),grainPower:data(.023),studio:u.studio,listening:data(0)}
+    edgeFilter:data(1),vignette:data(.661),contrast:data(1.064),exposure:data(.697),burn:data(0),warp:data(0),shadowAO:data(1),sunSpot:data(V()),amount:data(.367),grainPower:data(.023),studio:u.studio,listening:data(0)}
   this.passA=surface(screen,bright,{hdr:v.hdr,pixel:v.pixel},opts);this.passB=surface(screen,final,v,opts)
   this.plane=flat(this.postScene,this.passA)
   this.focus=V(0,6,-6);this.lastQuality=-1
@@ -833,7 +1007,7 @@ export class Renderer {
    // texture would cache it at the old size before its first shadow pass.
    this.u.depthLight.value=q>0?this.depth.depthTexture:this.u.grain.value
    this.u.shadowPixel.value=1/sm;this.u.shadowOn.value=+(q>0);this.post.shadowAO.value=+(q>=2)
-   this.post.pixel.value.set(1/W,1/H);this.lastQuality=q
+   this.post.pixel.value.set(1/W,1/H);this.post.edgeFilter.value=+(samples===0&&q>0);this.lastQuality=q
   }
   this.aspect=this.camera.aspect=w/h;this.camera.updateProjectionMatrix()
  }

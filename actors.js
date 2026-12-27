@@ -1,10 +1,15 @@
 // The same skeletal points used to pose an inhabitant are the centres of hit
 // capsules. Detachment takes the actual pose, including any armour still fitted.
 import {T,V,P,PI,TAU,Y,Z,Q,M,place,vec,quat,rot,aim,clamp,smooth,mix,ease,polar,tint,random} from './forge.js'
+import {fallenPose} from './ragdoll.js'
+import {hiltBasis,knuckles} from './armour.js'
 import {joint} from './keeper.js'
+import {motion,sole,cutArm,firstPerson,wrist} from './fencing.js'
 import {shaft} from './beast.js'
 const sides=[-1,1]
-const bare=[0,0,0,0],full=[0,0,0,-1]
+const likeness=[0,1,3,2,1,3,0,3,2,1,3,2,3,0,1,2,1,0,2,3,0,1,2,3,1,0,2,0,3,2,1,1,2,3,0,1,0,2,3,1]
+const plateCapacity=[42,77,32,32,38,38]
+const bare=[0,0,0,0]
 const miss=(a,id)=>(a.removed&(1<<id))!==0
 function craft(a){
   switch(a.role){
@@ -39,21 +44,16 @@ export function birth(a){
   hit:[],joints:[],hidden:false
  },a)
 }
-// A loaded frame contains the wind-up, contact and recovery of each attack.
-export function swingPhase(s){
- if(!s)return {draw:0,swing:0,rest:0,accent:0}
- const u=s.age/s.length,at=s.at/s.length
- const draw=ease(0,at*.73,u)*(1-ease(at*.73,at+.054,u))
- const swing=ease(at*.674,at+.112,u)*(1-ease(at+.116,1,u))
- const rest=ease(at+.065,at+.29,u)*(1-ease(at+.26,1,u))
- return {draw,swing,rest,accent:Math.sin(PI*clamp((u-at+.161)/.342))}
-}
+// The root remains at the actor's navigation point. Pelvis, stance and upper
+// body shift around it, so a lunge does not move an actor through a wall.
 export function actorPose(a,t){
+ if(a.dead&&a.fall)return fallenPose(a,t)
  const s=a.scale,step=a.stride,pace=a.speed||0,crouch=a.kneel||0
  const damaged=!!(a.removed&48),gone=a.dead?smooth(a.fallAge/.704):0
  const base=V(a.x,a.y,a.z),q=rot(.0,a.yaw,0)
+ const pull=a.iron?.drag||0
  const lay=gone*1.496
- const falling=rot(-lay,0,(a.id%2===0?.391:-.37)*gone)
+ const falling=rot(-lay+(a.iron?.lean||0),0,(a.id%2===0?.391:-.37)*gone+(a.iron?.roll||0))
  const at=v=>{
   v=vec(v)
   v.y-=1.881
@@ -63,18 +63,46 @@ export function actorPose(a,t){
   return place(base,q,v.multiplyScalar(s))
  }
  let k=Math.min(1,crouch+(damaged?.833:0)),daze=a.stun>0?Math.min(1,a.stun*7):0
- let hurt=a.flinch>0?Math.sin(Math.min(1,a.flinch/.311)*PI):0
- let fall=a.dead?0:1,breath=.023*Math.sin(t*2.716+step*.024)*fall
- let {draw,swing,rest}=swingPhase(a.swing)
- let shift=pace*Math.sin(step)
- const guarding=(a.guard||0)*fall
- const hip=V(.07*shift,1.888-.116*Math.abs(shift)-k*.941-.076*draw,.019-.243*k)
- const torsoQ=rot(.064+.381*k+.23*daze-.32*hurt+.196*swing-.089*draw+.199*pace,(a.look||0)*.29+.137*shift-.414*draw+.63*swing+.27*rest,.06*Math.sin(t*.784+a.id)*fall-hurt*.31-daze*.247+.273*draw)
+ const hit=a.hit;hit.length=0
+ const live=a.dead?0:1,guarding=(a.guard||0)*live,awake=(a.alertness??(a.threat?1:0))*live
+ const h=a.flinch>0?clamp(a.flinch/.311):0
+ const hurt=(.81*Math.sin(PI*(1-h)**.63)+.25*h)*(a.impactSize||1)*live
+ const side=a.shockX||0,dy=a.shockY||0
+ const brace=live*clamp(((a.duckUntil||0)-t)*4.123)
+ // Their own circulation has changed. A hand seeks the new pulse before
+ // they can raise their eyes. A guard lowers the blade instead of crossing it.
+ const since=a.recovery?t-a.recovery.at:99,pain=a.recovery?.pain
+ const feel=a.recovery&&!a.swing&&!a.iron?live*(1-brace)*ease(.049,.361,since)*(1-ease(pain?2.871:1.923,pain?3.77:3.048,since)):0
+ const bow=feel*(1-ease(.834,1.771,since))
+ const checkHand=miss(a,3)?-1:1
+ const armWound=(a.removed&4?1:0)-(a.removed&8?1:0),flank=a.flinchId>1?(a.flinchId%2===0?-1:1):0
+ const parried=(a.reject||0)>0?Math.sin(PI*clamp(a.reject/.63)**.65)*live:0
+ const action=motion(a.swing,a.load||0)
+ if(a.load&&!a.swing&&a.weapon===0)action.move='hook'
+ const {wind:draw,hit:swing,finish:rest,reach,turn,move,lead}=action
+ const attackSide=lead===1?-1:1
+ const back=move==='return',high=move==='hew'||move==='hook',point=move==='point'||move==='wrench'
+ const drive=turn*attackSide
+ let shift=pace*Math.sin(step),bend=clamp(awake*.099+guarding*.113)
+ const breath=(.023*Math.sin(t*(awake?4.12:2.616)+a.id*2.7)+.007*Math.sin(t*5.032+a.id))*(1+daze*.384)*live
+ const hip=V(.07*shift+.059*draw*drive-reach*.096*attackSide+hurt*side*.051,
+  1.888-.116*Math.abs(shift)-k*.941-.092*draw-.103*reach-bend-.149*hurt-.024*parried,
+  .019-.243*k-.144*draw+.359*reach-.116*hurt-.08*parried)
+ if(pull)hip.z-=pull*.074
+ const level=clamp(a.swing?.aimY??0,-1.2,.6)
+ const thrust=point?.355:high?.32:.27
+ const roll=drive*(.124*draw-.079*swing-.147*rest)
+ const lean=reach*(thrust-level*.341)+rest*(high?.207:.071)
+ const yaw=(a.look||0)*.213+.121*shift-((high?.21:.627)*draw)*drive+(.525*swing+(point?.31:.571)*rest)*attackSide
+ const torsoQ=rot(.064+bow*(pain?.106:.046)+.394*k+.318*daze-.32*hurt+.123*dy*hurt+lean-(high?.249:.092)*draw+.137*pace+.092*awake-.179*parried+.077*guarding,
+  yaw+flank*.372*hurt+armWound*.101-.147*parried+(back?.148*swing:0),
+  .031*Math.sin(t*.784+a.id)*live-hurt*(flank*.217+side*.242)-daze*.219+roll+.073*armWound+.14*parried)
  let torso=hip.clone().add(V(0,.897+breath,.034).applyQuaternion(torsoQ))
  const off=u=>place(torso,torsoQ,u)
  let head=off([0,.813,.035])
- const headQ=rot(.077+.47*daze+.227*k-.113*hurt+.026*(a.lips||0)+(a.tilt||0)+.034*Math.cos(t*1.324+a.id)*fall,clamp(a.look||0,-.967,.967)+.043*Math.sin(t*.961+a.id)*fall,-.068-.241*daze+.056*draw)
- let hit=a.hit;hit.length=0
+ const voiced=(a.utter||0)*live
+ const headQ=rot(.071+bow*(pain?.071:.354)+.379*brace+.404*daze+.068*voiced*Math.sin(t*7.36+a.id*2.32)+.236*k-(a.flinchId===0?.498:.237)*hurt+.028*(a.lips||0)+(a.tilt||0)+.032*Math.cos(t*1.324+a.id)*live+.11*awake+.233*lean-.22*parried,
+  clamp(a.look||0,-.967,.967)*(1-bow)+.136*bow*checkHand+.045*Math.sin(t*.961+a.id)*live+.079*Math.cos(t*2.743+a.id)*voiced+yaw*.183+hurt*(flank*.238+side*.381),-.057-.212*daze+.037*draw+.043*Math.sin(t*4.77+a.id)*voiced+roll*.41-.236*hurt*side)
  const mark=(id,from,to,w)=>{
   a.joints[id]=at(from)
   if(!miss(a,id))hit.push({id,p:at(from),q:at(to),r:w*s})
@@ -84,66 +112,98 @@ export function actorPose(a,t){
  const limbs=[]
  for(let j=0;j<2;j++){
   const sign=j*2-1,id=j+2,leg=j+4,sword=j===0&&a.weapon>0&&!miss(a,id)
-  const root=hip.clone().add(V(sign*.198,-.013,0))
+  const root=hip.clone().add(V(sign*.198,-.013,sign*(.094*yaw+.032*shift)))
   const sway=-sign*Math.sin(step)
-  let foot=V(sign*(.303+.119*k+.064*pace)+.064*shift,.147+Math.max(0,Math.cos(step)*sign)*pace*.249,.011-sign*.155+.544*pace*sway-.17*draw)
+  let foot=sole(a,j,V(sign*(.303+.119*k+.064*pace)+.064*shift,.147+Math.max(0,Math.cos(step)*sign)*pace*.249,.011-sign*.155+.544*pace*sway-.17*draw))
+  const leadFoot=sign===lead||lead===1&&sign===-1
+  const lift=leadFoot?Math.sin(PI*reach):0
+  if(k<.55&&!a.dead){
+   foot.z+=leadFoot?.553*reach:.223*reach-.169*draw
+   foot.y+=.159*lift
+   foot.x+=.094*sign*reach
+  }
   if(k>.001)foot.lerp(V(sign*.412,.151,sign>0?-.931:.594),k)
+  if(pull)foot.lerp(V(sign*(.34+.121*Math.sin(t*7.41+j)),.348+sign*.137*Math.sin(t*5.774),-.527+sign*.273*Math.cos(t*6.919)),pull)
   if(gone>.001)foot.lerp(V(sign*(.42+.043*(a.id%5)),.142,-.211+sign*.118),gone)
-  let knee=joint(root,foot,[sign*(.16+.336*k),-.189*k,.997],.903)
+  let knee=joint(root,foot,[sign*(.16+.336*k)+.123*yaw,-.189*k,.997],.903)
   if(k>0&&sign>0)knee.lerp(V(.414,.187,-.366),k)
   mark(leg,root,knee,.211)
   if(!miss(a,leg))hit.push({id:leg,p:at(knee),q:at(foot),r:s*.181})
-  let shoulder=off([sign*(a.plate[1]?.617:.477),.149,.013])
-  let grip=off([sign*(.653+.119*pace),-.871+.154*pace,.197-.53*sway*pace])
-  if(sword)grip.lerp(off([-.681,-.624,.521]),.857)
-  if(a.threat&&!a.dead)grip.lerp(off([sign*.548,.079,.812]),sword?.813:.956)
-  if(k>0&&a.role==='medic')grip.lerp(off([sign<0?.153:.49,sign<0?-.591:-.929,sign<0?.414:.799]),k)
-  if(guarding)grip.lerp(off([sign*.281,.39,.741]),guarding)
-  if(a.swing){
-   const lead=(miss(a,2)?1:0)===j
-   grip.lerp(off(lead?[-.859,.975,.296]:[.587,.016,.639]),draw)
-   grip.lerp(off(lead?[-.141,.163,1.332]:[.68,-.497,-.115]),swing)
-   grip.lerp(off(lead?[.356,-.379,.88]:[.573,-.495,.216]),rest)
-  }
-  if(gone)grip.lerp(V(sign*(.938+.133*(a.id%4)),1.623+sign*.572,-.213),gone)
-  const elbow=joint(shoulder,grip,[sign*.601,-1,-.632],.586)
-  const blade=rot(.643+.212*Math.sin(t*1.076)+(!a.threat?1.088:0)-1.672*draw+.424*swing-.792*guarding,.141+.641*swing+sign*.13,.383+.471*draw-1.833*swing-1.449*rest-.746*guarding)
+  let shoulder=off([sign*(a.plate[1]?.592:.47),.143+.26*breath,.014])
+  const leads=id===(miss(a,2)?3:miss(a,3)?2:lead===1?3:2)
+  if(leads){shoulder.y+=.09*draw;shoulder.z+=.124*reach}
+  if(a.flinchId===id){shoulder.z-=.125*hurt;shoulder.y-=.107*hurt}
+  let ready=off([sign*(.651+.078*pace),-.871+.163*pace,.197-.461*sway*pace])
+  if(sword)ready.lerp(off([-.743,-.669,.422]),.823)
+  if(awake)ready.lerp(off(sword?[-.803,-.369,.799]:[sign*.533,.067,.671]),awake)
+  if(k>0&&a.role==='medic')ready.lerp(off([sign<0?.153:.49,sign<0?-.591:-.929,sign<0?.414:.799]),k)
+  if(guarding)ready.lerp(off(sword?[-.407,-.087,.856]:[sign*.353,.331,.673]),guarding)
+  if(a.flinchId===id){ready.x+=sign*.279*hurt;ready.z-=hurt*.317}
+  if(brace&&!sword)ready.lerp(off([sign*.346,1.097,.362+sign*.056]),brace)
+  if(daze)ready.lerp(off([sign*.723,-.941,.16]),daze*.906)
+  const checking=sign===checkHand&&!sword?feel:0
+  if(checking)ready.lerp(off([sign*.138, .084+.028*Math.sin((since+.161)*7.99),a.plate[1]?.563:.416]),checking)
+  else if(feel)ready.lerp(off([sign*.677,-.924,.193]),feel*.961)
+  if(pull)ready.lerp(off([sign*(1.027+.167*Math.sin(t*6.9+j)),-.62+.244*Math.cos(t*6.371+sign),.531+sign*.254]),pull)
+  if(parried)ready.lerp(off([sign*1.211,.401,.214]),parried)
+  if(gone)ready.lerp(V(sign*(.938+.133*(a.id%4)),1.623+sign*.572,-.213),gone)
+  const {grip,blade}=cutArm(a,j,shoulder,ready,hip,action,t,guarding)
+  if(parried&&sword)blade.slerp(rot(.863,-.72,.657),parried)
+  const pole=V(sign*(.653+.681*draw),-1+.551*draw,-.611-.199*guarding)
+  const elbow=joint(shoulder,grip,pole,sword?.626:.651)
   mark(id,shoulder,elbow,a.plate[id]?.272:.178)
   if(!miss(a,id))hit.push({id,p:at(elbow),q:at(grip),r:s*.174})
-  limbs.push({id,leg,sign,root,foot,knee,shoulder,elbow,grip,blade,sword})
+  const heel=(a.soles?.roll[j]||0)*(1-k)*live
+  const bootQ=rot(heel+.093*lift+.84*k*(sign>0?1:0),.143*sign+.121*yaw,0)
+  limbs.push({id,leg,sign,root,foot,knee,shoulder,elbow,grip,blade,sword,bootQ,checking})
  }
- return {s,at,frame:q.clone().multiply(falling),torsoQ,headQ,head,hip,torso,off,limbs,t}
+ return {s,at,frame:q.clone().multiply(falling),torsoQ,headQ,head,hip,torso,off,limbs,t,action}
 }
+
+
 export function drawBody(bank,a,t,lod=false,getPart=-1){
  const pose=actorPose(a,t)
  const {s,at,frame,torsoQ,headQ,head,hip,torso,off,limbs}=pose
  const red=a.faction===1
- const health=a.flinch*.99
- const fx=(id=-1)=>[id===a.flinchId?health:0,0,a.stun>0?.089:0,a.plate[id]>0&&red?-1:0]
+ const health=a.flinch*.169
+ const fx=(id=-1)=>[id===a.flinchId?health:0,a.plate[id]>0?-.2-clamp(1-a.plate[id]/plateCapacity[id]):0,a.stun>0?.028:0,a.plate[id]>0&&red?-1:0]
  const paint=(name,p,angle,scale=1,id=1,force=null)=>bank.draw(name,at(p),frame.clone().multiply(angle||Q()),typeof scale==='number'?s*scale:vec(scale).multiplyScalar(s),force||fx(id))
  const rod=(key,x,y,w,id=1)=>shaft(bank,key,at(x),at(y),w*s,fx(id))
  const layer=(name,head,p,q,scale,id)=>paint(lod?head:name,p,q,scale,id)
  const style=a.style
  const armour=a.plate[1]>0
+ const fine=!lod&&(!bank.viewFrom||bank.viewFrom.distanceToSquared(at(torso))<(bank.low?8.21:27.32))
  if(getPart<0||getPart===1){
-  layer('waist','distantWaist',hip,rot(.073,.073*Math.sin(a.stride)*a.speed),armour?.987:.853)
-  if(armour)layer('torso','distantChest',torso,torsoQ,.961)
+  layer('waist','distantWaist',hip,pose.waistQ||rot(.073,.073*Math.sin(a.stride)*a.speed),armour?.987:.853)
+  if(armour){
+   layer('torso','distantChest',torso,torsoQ,.961)
+   if(fine)paint('cuirass',torso,torsoQ,.961)
+  }
   else if(a.faction===1||a.exposed)layer('busk','distantChest',torso,torsoQ,1)
   else layer('coat'+style,'tabard'+style,torso,torsoQ,1)
   if(!lod&&!armour&&a.hood&&!a.exposed&&a.faction!==1)paint('pin'+style,torso,torsoQ,1,1)
-  if(a.cape)paint('coatTail'+style,torso,torsoQ.clone().multiply(rot(.067+.122*a.speed+.044*Math.cos(t*2.8+a.id),0,-.048*Math.sin(t*1.991))),[1,1-.259*a.kneel,1],-1,bare)
+  if(a.cape&&(!a.dead||a.fallAge<.439))paint('coatTail'+style,torso,torsoQ.clone().multiply(rot(.067+.122*a.speed+.044*Math.cos(t*2.8+a.id),0,-.048*Math.sin(t*1.991))),[1,(1-.259*a.kneel)*(a.dead?1-ease(.196,.446,a.fallAge):1),1],-1,bare)
  }
  if(!miss(a,0)&&(getPart<0||getPart===0)){
   if(!lod)rod('nerve',off([0,.301,.017]),head,.78,0)
-  if(a.plate[0])layer('helm','distantHelm',head,headQ,lod?1:.821,0)
+  if(a.plate[0]){
+   layer('helm','distantHelm',head,headQ,lod?1:.982*.821,0)
+   if(fine)paint([1,22,35].includes(a.source[0])?'visor1':'visor0',head,headQ,.982*.821,0)
+  }
   else if(!lod){
    const eye=(t+a.id*2.844+.42)%(3.793+.311*((a.id+7)%3))
    const blink=a.dead||a.stun>.074?1:ease(.461,.546,eye)*(1-ease(.552,.666,eye))
-   const face=fx(0);face[3]=10+blink;face[1]=a.lips||0;face[2]=a.copy??a.id
-   paint('mask'+style,head,headQ,[.198+.004*(((a.copy??a.id)+1)%3),.196+.005*(((a.copy??a.id)+2)%3),.201],0,face)
-   paint(a.hood?'hood'+style:'coils',head,headQ,.204,0)
+   const identity=a.copy??a.id,skin=likeness[identity]??style
+   const face=fx(0)
+   const phase=t+identity*4.342
+   const gaze=Math.floor(phase*.613)
+   const glance=a.dead?0:.147*mix(Math.sin((gaze-1)*3.929),Math.sin(gaze*3.929),ease(.001,.043,phase*.613-gaze))+.052*Math.sin(t*2.634)+.087*(a.look||0)
+   face[0]=(a.angry?-2:a.injured||a.drip>0||a.stun>0?-1:0)-.46*clamp(a.purse||0)
+   face[3]=10+blink;face[1]=a.dead?0:a.lips||0;face[2]=Math.max(0,identity)+.5+clamp(glance,-.37,.37)
+   paint('mask'+skin,head,headQ,[.181+.004*((identity+1)%3),.184+.003*((identity+2)%3),.187],0,face)
+   paint(a.hood?'hood'+style:'coils',head,headQ,.19,0)
    let kind=craft(a.copy==null?a:{role:a.role,id:a.copy})
-   if(kind>=0)paint('craft'+kind,head,headQ,.202,0)
+   if(kind>=0)paint('craft'+kind,head,headQ,.188,0)
   }else{
    paint('distantHead',head,headQ,1,0)
    if(a.hood)paint('snood'+style,head,headQ,.204,0)
@@ -156,7 +216,7 @@ export function drawBody(bank,a,t,lod=false,getPart=-1){
    else{
     rod(lod?'distantBone':'thigh',root,knee,a.plate[leg]?1.191:1.034,leg)
     rod(a.plate[leg]?(lod?'distantPlate':'greave'):(lod?'distantBone':'tendon'),knee,foot,a.plate[leg]?1.143:1,leg)
-    layer('boot','distantBoot',foot.clone().add(V(0,-.129,0)),rot(0,.137*sign,0),a.plate[leg]?1.066:.961,leg)
+    layer('boot','distantBoot',place(foot,x.bootQ,[0,-.129,0]),x.bootQ,a.plate[leg]?1.066:.961,leg)
    }
   }
   if(getPart<0||getPart===id){
@@ -165,12 +225,37 @@ export function drawBody(bank,a,t,lod=false,getPart=-1){
     const armored=a.plate[id]>0
     rod(lod?'distantBone':'tendon',off([sign*.311,.162,.012]),shoulder,.843,id)
     rod(lod?'distantBone':'tendon',shoulder,elbow,.994,id)
+    const close=!lod&&(!bank.viewFrom||bank.viewFrom.distanceToSquared(at(grip))<21)
+    if(close&&sword){
+     const axis=Y.clone().applyQuaternion(blade),palm=hiltBasis(axis,elbow,grip)
+     const wristEnd=place(grip,palm,[.017,-.057,.132])
+     rod(armored?'plateSleeve':'leftSleeve',elbow,wristEnd,.979,id)
+     paint('swordHand',grip,palm,.994,id)
+    }
     if(armored){
-     rod(lod?'distantPlate':'arm',elbow,grip,1,id)
-     layer('shoulder','distantShoulder',shoulder,torsoQ.clone().multiply(rot(.092,0,-sign*.437)),.951,id)
-    }else{
+     if(!close)rod(lod?'distantPlate':'arm',elbow,grip,1,id)
+     const pauldron=torsoQ.clone().multiply(rot(.092+.26*(elbow.z-shoulder.z),0,-sign*(.353+.181*clamp(elbow.y-shoulder.y+.377))))
+     layer('shoulder','distantShoulder',shoulder,pauldron,.851,id)
+     if(fine)paint('rerebrace',shoulder,pauldron,.851,id)
+    }else if(!close){
      rod(lod?'distantBone':'tendon',elbow,grip,.877,id)
      if(!lod)paint(sign>0?'handL':'fist',grip,aim(elbow,grip),.973,id)
+    }
+    if(close&&!sword){
+     const dir=grip.clone().sub(elbow)
+     const axis=aim(elbow,grip).multiply(rot(.08,0,-sign*.673))
+     if(x.checking){
+      const inward=V(-sign,.253,-.114).normalize(),back=V(.084*sign,.093,1)
+      const xx=V().crossVectors(back,inward).normalize(),yy=V().crossVectors(inward,xx)
+      axis.slerp(torsoQ.clone().multiply(Q().setFromRotationMatrix(M().makeBasis(xx,yy,inward))),x.checking)
+     }
+     const p=grip.clone().addScaledVector(dir,-.133)
+     rod(armored?'plateSleeve':'leftSleeve',elbow,p,.936,id)
+     if(!bank.low&&bank.viewFrom&&bank.viewFrom.distanceToSquared(at(grip))<8.793){
+      const cover=clamp(((a.duckUntil||0)-t)*3.31)
+      const curl=a.dead?.326:cover?.076:a.swing||a.threat?.937:a.injured?.476:.243+.06*Math.sin(t*2.013+a.id+sign)
+      knuckles((name,p,q,z,fx)=>bank.draw(name,p,q,z,fx),at(grip),frame.clone().multiply(axis),-sign,s*.96,mix(curl,.052,x.checking||0),fx(id),.11+.18*cover)
+     }else paint(sign>0?'handL':'fist',grip,axis,.991,id)
     }
     if(sword)layer(a.weapon===2?'falx':'sabre','distantSword',grip,blade,1,id)
    }
@@ -178,70 +263,71 @@ export function drawBody(bank,a,t,lod=false,getPart=-1){
  }
 }
 export function drawArms(r){
- if(r.riding||r.third&&!r.closeThird||r.photo||r.asleep||r.panel==='talk'||r.panel==='trade'||r.panel==='lift')return
+ if(r.riding||r.third&&!r.closeThird||r.photo||r.asleep||r.panel==='talk'||r.panel==='trade'||r.panel==='lift'){r.prevTip=null;return}
  const {g}=r,b=g.bank,c=g.view.camera,player=r.self
- const t=r.time,u=r.hand||0,run=Math.min(1.2,r.walk)
- const sway=.013*Math.sin(r.stride)*run
- const {draw,swing,rest,accent}=swingPhase(r.swing)
- const heavy=r.swing?.heavy?1:0,guard=r.defend||0
- const f=r.gadget||0
+ const t=r.time,run=Math.min(1.2,r.walk),sway=.014*Math.sin(r.stride)*run
+ const {shift,blade,axis,weight,live,steal,jab,guard}=firstPerson(r)
  const held=r.active==='cut'||r.active==='build'||r.active==='lift'
- const h=held?.723:0
- const roll=rot(0,0,sway*.48)
  const inv=v=>place(c.position,c.quaternion,v)
  const emit=(key,p,q,s,fx)=>b.draw(key,inv(p),c.quaternion.clone().multiply(q),s,fx)
- const frame=clamp(g.asp/.86,.669,1)
+ const frame=clamp(g.asp/.86,.667,1),recoil=r.blockRecoil||0
+ const ready=clamp(r.attackTime*3)
  for(let sign of sides){
   const strong=sign>0,id=strong?2:3,arm=player.plate[id]>0
-  let pulse=.0033*Math.sin(t*1.992+sign)+.009*Math.cos(r.stride*2)*run
-  let root=V(sign*.34*frame,-.511,-.061)
-  let grip=V(sign*(strong?.315:.264)*frame+sway,(strong?-.244:-.253)+pulse,-.483-run*.016*sign*Math.cos(r.stride))
-  if(strong&&r.weapon===0)grip.y-=.03
-  if(!r.attackTime&&(!strong||!r.weapon)&&!held)grip.y-=.04
-  if(strong&&r.holdStrike)grip.y+=.043*clamp(r.charge*3)
-  if(strong&&held)grip.y-=.238
+  const carrying=strong&&r.weapon>0&&!held
+  const pulse=.0043*Math.sin(t*1.992+sign)+.009*Math.cos(r.stride*2)*run
+  let root=V(sign*.349*frame,-.511,-.061)
+  let grip=V(sign*(strong?.337:.273)+sway,(strong?-.231:-.246)+pulse,-.491-run*.021*sign*Math.cos(r.stride))
+  if(!carrying&&!held)grip.y-=.058-.108*ready
+  if(strong&&held)grip.y-=.221
+  if(r.gripped&&strong)grip.lerp(V(.273,-.197,-.633),r.gripped.iron?.drag||0)
   if(!strong&&held){
    const portrait=1-ease(.57,1.127,g.asp)
-   grip.lerp(V(-.309*frame,-.229,-.498),h)
+   grip.lerp(V(-.309,-.229,-.498),.723)
    grip.y-=.083+.164*portrait
    grip.x+=.051*portrait
   }
-  grip.lerp(V(sign*.149*frame,-.096,-.413),guard)
-  if(strong){
-   grip.lerp(V(.416*frame,-.076+.124*heavy,-.349),draw)
-   grip.lerp(V(.039,-.085,-.761),swing)
-   grip.lerp(V(-.092,-.286,-.451),rest)
-   root.lerp(V(.241,-.338,-.056),swing)
-  }else{
-   grip.lerp(V(-.167,-.184,-.561),draw)
-   grip.lerp(V(-.31,-.317,-.357),swing)
+  if(!held){
+   if(carrying)grip.lerp(V(.239,-.083,-.434),guard)
+   else grip.lerp(strong?V(.183,-.089,-.396):V(-.154,-.041,-.534),guard)
+   grip.y+=recoil*(strong?.079:.151);grip.z+=recoil*(strong?.107:.149)
+   shift(grip,sign)
+   if(strong!==!!(steal||jab))root.lerp(V(sign*.296,-.333,-.15),weight)
   }
-  grip.y-=(r.delight||0)*.159+.079*run*run*run
+  grip.x*=frame
+  grip.y-=(r.delight||0)*.159+.069*run*run*run*(1-weight)
   root.x+=sway*.58
-  const p=inv(root),z=inv(grip),fx=arm&&player.source[id]>=0&&r.actors[player.source[id]]?.faction===1?full:bare
-  shaft(b,arm?'arm':'tendon',p,z,arm?.446:.439,fx)
-  if(!arm){
-   let q=aim(root,grip).multiply(rot(.147,0,.389*sign))
-   // Roll the knuckles into view while keeping the grip across the palm.
-   if(strong&&r.weapon&&!held)q.slerp(rot(-.049,.229+PI,-1.647+.84*swing+.51*guard),.779)
-   emit(strong?'fist':'handL',grip,q,.469,bare)
+  const wq=carrying?hiltBasis(axis,root,grip):wrist(grip.clone().sub(root),null,sign,guard)
+  const hand=carrying?place(grip,wq,[.009,-.026,.067]):place(grip,wq,[0,0,-.048])
+  const fx=arm?[0,-.2-clamp(1-player.plate[id]/32),0,player.source[id]>=0&&r.actors[player.source[id]]?.faction===1?-1:0]:bare
+  const fore=hand.clone().sub(root),basis=wrist(fore,null,sign,-.473)
+  emit(arm?'plateSleeve':'leftSleeve',root,basis,[.458,.458,fore.length()],fx)
+  if(carrying)emit('swordHand',grip,wq,.502,fx)
+  else if(held&&!(strong&&r.gripped)||g.q===0)emit(strong?'fist':'handL',grip,wq,.469,fx)
+  else{
+   const t0=r.swing?.age||0,snatch=steal&&!strong
+   const pull=snatch?ease(.009,.086,t0)*(1-ease(.139,.21,t0)):0
+   const flex=Math.max(weight,guard,ready*.87,r.holdStrike?1:0)
+   const gripFold=r.gripped?.iron?.held ? .313 : clamp(.377+.082*Math.sin(t*2.936+sign)+.594*flex-pull)
+   wq.multiply(rot(-.134+.069*weight+.14*pull,sign*.074,-sign*(.477+.914*guard)))
+   knuckles(emit,grip,wq,sign,.467,gripFold,fx,.149+pull*.071)
   }
   if(!strong&&held){
    const m=r.active==='cut'?0:r.active==='lift'?1:2
    const hinge=rot(-.342+.063*Math.cos(t*1.7),.346,-.146+.071*Math.sin(t*1.03))
    const centre=place(grip,hinge,[.007,.224,.031])
-   const tilt=m===0?.033*Math.sin(t*2.7):m===1?-t*1.92:t*.951
+   const tilt=m===0?.033*Math.sin(t*2.7):m===1?-t*.393-(r.gripped?.iron?.age||0)*2.71:t*.951
    emit('grip',grip,hinge,.374,bare)
    emit('instrument'+m,centre,hinge.clone().multiply(rot(.14,0,tilt)),.361,bare)
+   if(m===1)r.coil=inv(centre)
    g.fx.glow(inv(centre),.115,m===0?[.127,.752,.789]:[1,.41,.091],.392)
   }
-  if(strong&&r.weapon>0&&!held){
-   let q=rot(-.923+.077*Math.sin(t*.921)+1.152*draw+1.013*guard-.263*swing,-.039+.347*swing+.411*guard,-.142+.031*Math.cos(t*.813)-.492*draw+1.239*swing+1.614*rest+1.176*guard)
+  if(carrying){
    const wet=r.gore?clamp((r.markedBlade?.[r.weapon]||0)/11):0
-   emit(r.weapon===2?'falx':'sabre',grip,q,r.weapon===2?.476:.513,wet?[0,0,0,13+wet]:fx)
-   if(r.swing&&accent>.42&&!g.reduced){
-    let tip=inv(place(grip,q,V(0,r.weapon===2?.886:.621,0)))
-    if(r.prevTip)g.fx.trace(r.prevTip,tip,[.798,.744,.586],.023,.082,.611)
+   emit(r.weapon===2?'falx':'sabre',grip,blade,r.weapon===2?.476:.513,wet?[0,0,0,13+wet]:fx)
+   if(r.swing&&live>.31&&!g.reduced&&!steal){
+    const tip=inv(place(grip,blade,V(0,r.weapon===2?.921:.697,0)))
+    if(r.prevTip&&r.prevTip.distanceToSquared(tip)<.196)g.fx.trace(r.prevTip,tip,[.473,.451,.402],.008,.044,.46)
     r.prevTip=tip
    }else r.prevTip=null
   }

@@ -3,7 +3,7 @@
 import {T,V,Q,PI,TAU,rot,clamp,smooth,mix,ease,vec,tint,Builder} from './forge.js'
 const cutMetal=tint(0xeea46a,.52,.45,10)
 const key=p=>Math.round(p.x*7000)+','+Math.round(p.y*7000)+','+Math.round(p.z*7000)
-function seal(strokes,normal,halves){
+function seal(strokes,normal,halves,cap){
  const u=V().crossVectors(normal,Math.abs(normal.y)<.8?V(0,1,0):V(1,0,0)).normalize()
  const v=V().crossVectors(normal,u)
  // Quantisation welds the separate sharp normals of bevel edges for cap finding.
@@ -31,14 +31,14 @@ function seal(strokes,normal,halves){
   const triangles=T.ShapeUtils.triangulateShape(outline,[])
   for(const [a,b,c] of triangles){
    if(a>=points.length||b>=points.length||c>=points.length)continue
-   halves[0].face([points[c],points[b],points[a]],cutMetal)
-   halves[1].face([points[a],points[b],points[c]],cutMetal)
+   halves[0].face([points[c],points[b],points[a]],cap)
+   halves[1].face([points[a],points[b],points[c]],cap)
    n++
   }
  }
  return n
 }
-export function splitSolid(geo,normal,constant){
+export function splitSolid(geo,normal,constant,cap=cutMetal){
  const attr=geo.attributes,idx=geo.index.array
  const sides=[new Builder(),new Builder()],edges=[]
  // Cache each original vertex once per half. Shared input indices remain shared.
@@ -85,7 +85,7 @@ export function splitSolid(geo,normal,constant){
   }
  }
  if(!edges.length)return null
- const caps=seal(edges,normal,sides)
+ const caps=seal(edges,normal,sides,cap)
  return {parts:sides.map(b=>b.finish()),caps}
 }
 let serial=0

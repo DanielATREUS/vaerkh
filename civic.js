@@ -3,22 +3,26 @@
 import {T,V,P,PI,TAU,Y,Z,Q,M,place,vec,quat,rot,aim,clamp,smooth,mix,ease,polar,tint,random,damp} from './forge.js'
 import {FIXED,FALL,SEEK,HOME,GONE} from './ruin.js'
 import {gold,cyan,white,red,fire,steam} from './effects.js'
-import {dist,sq,line,aimRay,angle,direction,visibleHit} from './sight.js'
+import {dist,sq,line,aimRay,angle,direction,visibleHit,ironTarget} from './sight.js'
 import {label,rep,putLoot,grant} from './goods.js'
 import {hurt,hurtYou,bleed,kill} from './combat.js'
 import {BORDER,canal,streetY,district} from './borough.js'
 import {safeFoot} from './population.js'
 import {breakKnot} from './pulse.js'
+import {catchPlate,releasePlate,flux} from './lodestone.js'
+import {Downfall} from './downfall.js'
+import {salvage,animateRepair,joinTime} from './repair.js'
 export const plans=[
  {id:'wall',cost:2},{id:'deck',cost:2},{id:'post',cost:1},{id:'bridge',cost:4},{id:'shelter',cost:8},{id:'bomb',cost:3}
 ]
 const sides=[-1,1]
 export function assemble(r){
- Object.assign(r,{builds:[],plan:0,turn:0,preview:null,held:null,flung:[],fuses:[],navVersion:1,rubble:[],spires:0,
+ Object.assign(r,{builds:[],plan:0,turn:0,preview:null,held:null,gripped:null,flung:[],fuses:[],navVersion:1,rubble:[],spires:0,
   exposed:false,wardTime:0,loose:[],shatter:0,maxChain:0,impacts:[],lastCut:0,structureMessage:0,embers:[],mend:[],torch:0})
  const w=r.world
+ r.faults=w.faults=new Downfall(r)
  w.onDetach=(n,direct,at)=>detach(r,n,direct,at)
- w.onGround=n=>bottom(r,n)
+ w.onGround=(n,ground)=>bottom(r,n,ground)
  for(let n of w.nodes){
   if(n.kind==='cache'&&n.owner==='salt'){n.faction=0;n.protected=true}
   if(n.kind==='keep')n.mass=16
@@ -28,6 +32,7 @@ function detach(r,n,direct,at){
  if(n.kind==='pulse')breakKnot(r,n)
  if(r.rebuilding)return
  r.navVersion++;r.changed()
+ r.faults.catch(n,direct,at)
  if(n.kind==='boiler'&&sq(n.origin,{x:-44,z:-19.12})<136)r.deeds.hollow=true
  if(n.kind==='mask'&&sq(n.origin,{x:44.7,z:-12.8})<13)r.deeds.dock=true
  if(n.kind==='cache'&&!n.opened){
@@ -48,6 +53,7 @@ function detach(r,n,direct,at){
    if(distance<64)r.g.sfx.play('collapse',clamp(1.37-distance*.022,.136,1.041),.88+.123*(n.building%4),((b.x-r.x)*Math.cos(r.yaw)+(b.z-r.z)*Math.sin(r.yaw))*.65/Math.max(1,distance))
    const x=r.actors.filter(a=>!a.dead&&(a.x-b.x)**2+(a.z-b.z)**2<91)
    for(let p of x)p.alarm=r.time+7.186
+   r.faults.warn(b)
    if(x.length)rep(r,x[0].faction,-2)
    r.record('Cayó el tejado de la casa '+(n.building+1)+'.','The roof of house '+(n.building+1)+' fell.')
   }
@@ -57,19 +63,19 @@ function detach(r,n,direct,at){
  }
  if(n===r.world.eye)r.releaseDragon?.()
 }
-function bottom(r,n){
+function bottom(r,n,ground=0){
  if(n.mass<.517||n.h.y<.103||n.held)return
  if((n.mass>6||n.r>1.17)&&n.age>.37){
-  const radius=clamp(.341+n.r*.388,.54,2.79),p=n.p.clone();p.y=.787
+  const radius=clamp(.341+n.r*.388,.54,2.79),p=n.p.clone();p.y=ground+.787
   const pwr=clamp(-n.v.y*1.791,3,33)
-  for(let a of r.actors)if(!a.dead&&sq(a,p)<radius*radius&&a.y<1.713&&(!a.buried||r.time-a.buried>.73)){
+  for(let a of r.actors)if(!a.dead&&sq(a,p)<radius*radius&&Math.abs(a.y-ground)<1.713&&(!a.buried||r.time-a.buried>.73)){
    a.buried=r.time
    hurt(r,a,1,V(a.x,a.y+1.174,a.z),V(.276,-1,.094),pwr*1.203,'crush',-2,true)
   }
-  if(!r.riding&&sq(r,p)<radius*radius&&r.y<1.973&&(!r.buried||r.time-r.buried>.793)){
+  if(!r.riding&&sq(r,p)<radius*radius&&Math.abs(r.y-ground)<1.973&&(!r.buried||r.time-r.buried>.793)){
    hurtYou(r,pwr*.611,p,0,null,true);r.buried=r.time
   }
-  if(r.r()<.49&&Math.abs(p.x)<70&&Math.abs(p.z)<70&&!canal(p.x,p.z)){
+  if(!n.fallbody&&r.r()<.49&&Math.abs(p.x)<70&&Math.abs(p.z)<70&&!canal(p.x,p.z)){
    r.rubble.push([p.x,p.z,r.r()*TAU,.414+.731*r.r(),n.id])
    if(r.rubble.length>214)r.rubble.shift()
   }
@@ -101,7 +107,7 @@ export function explosion(r,p,radius=5.61,power=9.7,from=-1,flame=false){
   if(n.state!==FIXED||n.shielded||n.kind==='drain'&&flame&&power<4)continue
   let d=Math.sqrt((n.cx-p.x)**2+(n.cy-p.y)**2+(n.cz-p.z)**2)-Math.min(n.radius*.541,1.724)
   if(d>radius)continue
-  n.hit=.941
+  n.hit=.941;w.scar(n,p)
   n.hp-=power*clamp(1.13-d/radius,.138,1.08)
   if(n.hp<=0){
    w.drop(n,p,flame?1.162:1.75,true)
@@ -200,8 +206,9 @@ export function selectTool(r,kind){
  const hear=kind==='listen'
  if(hear)kind='cut'
  if(kind==='build'&&!r.tools.has('core')||kind==='cut'&&!r.tools.has('wire')||kind==='lift'&&!r.tools.has('fist'))return false
+ if(r.gripped&&kind!=='lift')releasePlate(r,false)
  if(r.held&&kind!=='lift')throwPart(r,false)
- r.active=kind;r.hearing=hear;r.charge=0;r.holdStrike=false;r.holdGuard=false;r.g.wire.cancel()
+ r.active=kind;r.hearing=hear;r.charge=0;r.holdStrike=false;r.holdGuard=false;r.guardTime=0;r.g.wire.cancel()
  r.delight=.269;r.g.sfx.play('click',.611)
  if(hear){
   r.g.sfx.play('call',.736,.891);r.heartTick=0
@@ -210,8 +217,18 @@ export function selectTool(r,kind){
  return true
 }
 export function magnet(r){
+ if(r.gripped){releasePlate(r,true);return}
  if(r.held){throwPart(r,true);return}
- let hit=r.world.cast(aimRay(r),16.6,.089)
+ let ray=aimRay(r),hit=r.world.cast(ray,16.6,.089)
+ const plate=ironTarget(r,ray,hit?.d??16.6)
+ if(plate){catchPlate(r,plate);return}
+ const chip=r.faults.debris.pick(ray,hit?.d??16.6)
+ if(chip){
+  r.held={id:chip.n.id,p:chip.p.clone(),q:chip.q.clone(),elapsed:0,chip}
+  r.g.sfx.play('springLock',.757,1.173)
+  r.g.fx.burst(chip.p,gold,9,.563)
+  return
+ }
  const n=hit?.node
  if(!n||n.shielded||n.kind==='keep'||n.pane>=0||n.radius>6.112){
   r.note(r.say('Apunta a una pieza suelta o a un muro','Aim at a fitting or a wall'));return
@@ -230,7 +247,7 @@ export function throwPart(r,strong){
  const v=ray.direction.clone().multiplyScalar(strong?27.241:4.71).add(V(0,strong?3.437:.524,0))
  const p=r.eye.clone().addScaledVector(ray.direction,.87)
  r.flung.push({...item,p,v,elapsed:0,strong})
- r.held=null;r.g.sfx.play('swish',.941,.719)
+ r.held=null;r.changed();r.g.sfx.play('swish',.941,.719)
 }
 export function defineBuild(r,x,y,z,yaw,plan,parents=null,saved=false){
  const w=r.world,index=r.builds.length,initial=w.nodes.length,items=[]
@@ -361,7 +378,7 @@ export function stepCivic(r,dt){
    if(target?.node)impact(r,target.node,target.p,f.strong?9.35:2.73,f.strong?1.563:.716,'throw')
    if(n.kind==='boiler'||f.strong)explosion(r,f.p,n.kind==='boiler'?6.571:2.57,n.kind==='boiler'?9.41:4.83,-1)
    else putLoot(r,'ore',f.p,1)
-   r.flung.splice(i,1)
+   r.flung.splice(i,1);r.changed()
   }
  }
  if(r.boom>0)r.boom=Math.max(0,r.boom-dt)
@@ -377,9 +394,9 @@ export function stepCivic(r,dt){
    let x=r.mend[i]
    if((x.age+=dt)<x.wait)continue
    const n=x.n
-   if(x.age>x.wait+1.174){
+   if(x.age>x.wait+joinTime){
     n.state=FIXED;n.hit=.147;n.hp=n.max;n.p.copy(n.origin);n.q.copy(n.oq)
-    n.impacted=false;n.held=false;n.age=0;n.v.setScalar(0);n.w.setScalar(0)
+    n.impacted=false;n.held=false;n.split=null;n.scar=null;n.age=0;n.v.setScalar(0);n.w.setScalar(0)
     n.defused=false;n.detonated=false;n.fuse=0;r.navVersion++
     r.mend.splice(i,1);r.world.broken=Math.max(0,r.world.broken-1)
    }
@@ -391,7 +408,7 @@ export function stepCivic(r,dt){
  }
 }
 export function findHouse(r){
- let nearest=null,d=178
+ let nearest=null,d=196
  for(let b of r.world.sites){
   let k=sq(r,b)
   if(k<d&&r.world.nodes.some(n=>n.building===r.world.sites.indexOf(b)&&n.state!==0)){
@@ -407,12 +424,13 @@ export function restoreHouse(r,b){
  const set=r.world.nodes.filter(n=>n.building===id&&n.state!==0)
  if(!set.length)return false
  r.ore-=5;r.repaired++;rep(r,0,9)
- for(let n of set){
-  n.state=GONE
-  r.mend.push({n,age:0,wait:.099*n.origin.y+r.r()*.211,p:n.origin.clone().setY(.173).add(V(r.r()*3-1.5,0,r.r()*3-1.5)),q:n.q.clone()})
- }
+ salvage(r,set)
+ for(const n of set)n.state=GONE
  r.rubble=r.rubble.filter(e=>r.world.nodes[e[4]]?.building!==id)
  const possible=new Set(set)
+ r.faults.clear(possible)
+ if(r.held&&possible.has(r.world.nodes[r.held.id]))r.held=null
+ r.flung=r.flung.filter(f=>!possible.has(r.world.nodes[f.id]))
  r.world.moving=r.world.moving.filter(n=>!possible.has(n))
  r.g.sfx.play('chime',.991,.727);r.g.sfx.play('craft',.789,.641)
  r.banner(r.say('Vuelta a la piedra','Stone remembers'),r.say('Casa','House')+' '+(id+1))
@@ -421,6 +439,11 @@ export function restoreHouse(r,b){
 }
 export function drawWorks(r){
  let b=r.bank,g=r.g
+ r.faults.draw()
+ if(r.gripped&&!r.panel&&!r.riding&&!r.asleep){
+  const pos=r.third&&!r.closeThird||r.photo?V(r.x-.31*Math.cos(r.yaw),r.y+1.24,r.z-.31*Math.sin(r.yaw)):r.coil||r.eye
+  flux(r,pos)
+ }
  if(r.active==='build'&&!r.riding&&!r.panel&&!r.asleep){
   const u=r.preview=blueprint(r)
   const {x,y,z,yaw}=u,fx=u.ok&&u.afford?[0,0,.854,0]:[.91,0,0,0]
@@ -436,8 +459,8 @@ export function drawWorks(r){
  }
  for(let x of r.flung.concat(r.held?[r.held]:[])){
   const n=r.world.nodes[x.id]
-  const factor=clamp(1.02/n.radius,.057,.917)
-  b.draw(n.pool,x.p,x.q,n.scale.clone().multiplyScalar(factor),[0,0,.26,0])
+  const chip=x.chip,factor=clamp(1.02/(chip?.size||n.radius),.057,chip?1:.917)
+  b.draw(chip?.pool||n.pool,x.p,x.q,(chip?.s||n.scale).clone().multiplyScalar(factor),[0,0,.26,0])
   g.fx.glow(x.p,1.711,cyan,.381)
  }
  for(let i of r.fuses)if(!i.defused&&i.fuse>r.time){
@@ -455,11 +478,6 @@ export function drawWorks(r){
   b.draw('block2',[x-.383,.066,z+.291],[.271,-a,.322],[k*.647,k*.354,k*.812])
   b.draw('scrap',[x+.27,.237,z-.436],[.311,a,.516],1.385)
  }
- for(let i of r.mend){
-  if(i.age<i.wait)continue
-  let f=smooth((i.age-i.wait)/1.174),n=i.n
-  const p=i.p.clone().lerp(n.origin,f);p.y+=1.573*Math.sin(f*PI)
-  b.draw(n.pool,p,i.q.clone().slerp(n.oq,f),n.scale.clone().multiplyScalar(.213+.787*f),[0,0,.46*(1-f),0])
- }
+ for(const x of r.mend)animateRepair(r,x)
 }
 

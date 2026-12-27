@@ -1,3 +1,5 @@
+import {bladeWarning} from './duel.js'
+import {pillarHint} from './pillar.js'
 export function updateStreet(ui){
  const g=ui.g,r=g.realm
  if(r.panel||g.photo||g.paused||ui.modal||!el('bloodline'))return
@@ -26,12 +28,14 @@ export function updateStreet(ui){
  show('deadFade',r.asleep);show('mobExtra',r.active==='build'&&!r.riding)
  context(r,ui)
  const last=ui.town.display||''
- const state=[r.riding,r.active,ui.touch,r.asleep,g.wire.drawing,!!r.holdGuard].join()
+ const warning=!r.holdGuard&&!(r.guardTime>0)&&!!bladeWarning(r)
+ const state=[r.riding,r.active,ui.touch,r.asleep,g.wire.drawing,!!r.holdGuard||r.guardTime>0,warning].join()
  if(state!==last){
   ui.town.display=state
+  ui.ui.classList.toggle('warnSteel',warning)
   ui.ui.classList.toggle('mounted',r.riding)
   ui.ui.classList.toggle('sketch',g.wire.drawing)
-  ui.ui.classList.toggle('riposte',!!r.holdGuard)
+  ui.ui.classList.toggle('riposte',!!r.holdGuard||r.guardTime>0)
  }
 }
 export function streetInk(ui){
@@ -42,7 +46,7 @@ export function streetInk(ui){
  const a=r.hot?.a,range=r.riding?10:5.72
  const e=r.detour||r.pin
  let colour=r.active==='build'?r.preview?.ok&&r.preview?.afford?'#aaf4e5':'#e36942':r.active==='cut'?'#9aeff7':a?.angry?'#ff8b68':'#ffedcd'
- if(!g.wire.drawing&&(!r.hearing||ui.town.locked)){
+ if(!g.wire.drawing&&(!ui.town.freeWire||ui.town.locked)){
   j.strokeStyle=j.fillStyle=colour
   const spread=range+Math.min(1,r.charge*3.57)*6.13+r.viewKick*74.73
   j.beginPath();j.arc(0,0,r.riding?1.77:1.291,0,TAU);j.fill()
@@ -52,9 +56,10 @@ export function streetInk(ui){
    j.rotate(PI*.5)
   }
   j.restore()
-  if(r.charge>.023||g.wire.cd>.01||r.holdGuard){
-   const ratio=r.holdGuard?clamp(1-r.blockAge/.318):r.charge?clamp(r.charge/.341):clamp(1-g.wire.cd/.764)
-   j.strokeStyle=r.holdGuard?'#ace5f1':ratio>=.99?'#fb7953':colour
+  const guarding=r.holdGuard||r.guardTime>0
+  if(r.charge>.023||g.wire.cd>.01||guarding){
+   const ratio=guarding?clamp(1-r.blockAge/.318):r.charge?clamp(r.charge/.341):clamp(1-g.wire.cd/.764)
+   j.strokeStyle=guarding?'#ace5f1':ratio>=.99?'#fb7953':colour
    j.lineWidth=1.61;j.beginPath();j.arc(0,0,16,-PI*.5,-PI*.5+TAU*ratio);j.stroke()
   }
   if(r.hitStop>0){
@@ -74,7 +79,52 @@ export function streetInk(ui){
  j.restore()
  j.save();j.shadowColor='#05050b';j.shadowBlur=7
  stitchMarks(ui)
- // Enemy attack cue lives at the raised blade, away from the reticle.
+ if(r.pillar?.cutHere&&!g.wire.drawing){
+  const n=r.world.sites[1].feet[3],pos=g.project(V(n.cx,2.51,n.cz))
+  if(pos.z>0&&pos.z<1&&Math.abs(pos.x)<.96&&Math.abs(pos.y)<.8){
+   j.save()
+   const x=(1+pos.x)*w*.5,y=(1-pos.y)*h*.5
+   j.translate(x,y)
+   const k=Math.max(.811,u)
+   j.globalAlpha=.91;j.strokeStyle='#ffde9e';j.lineWidth=1.621*k
+   j.beginPath()
+   for(let s of [-1,1]){j.moveTo(s*16*k,0);j.lineTo(s*37*k,0)}
+   j.stroke();j.rotate(PI*.25);j.strokeRect(-6*k,-6*k,12*k,12*k);j.restore()
+  }
+ }
+ const mark=r.gripped&&r.prediction
+ if(mark?.at||mark?.postHere){
+  const pt=mark.postHere||mark.at,z=g.project(pt)
+  const open=mark.postHere&&!mark.post
+  if(z.z<1||open){
+   let x=clamp((1+z.x)*w*.5,27,w-27),y=clamp((1-z.y)*h*.5,54,h-53)
+   if(z.z>=1)x=angle(Math.atan2(pt.x-r.x,r.z-pt.z)-r.yaw)<0?27:w-27
+   const c=mark.post?'#b6faff':mark.hit?'#ff8e69':mark.broken&&!open?'#ffcf89':'#f1dab9'
+   j.save();j.translate(x,y);j.rotate(PI*.25)
+   const k=Math.max(.84,u)*(open?11:mark.post?10.3:6.4)
+   j.strokeStyle=c;j.lineWidth=Math.max(1.62,1.79*u)
+   for(let i=0;i<4;i++){
+    const gap=open?.47*k:0
+    j.beginPath();j.moveTo(gap,-k);j.lineTo(k,-k);j.lineTo(k,-gap);j.stroke()
+    j.rotate(PI*.5)
+   }
+   j.restore()
+  }
+ }
+ // A quiet brace replaces flashing feedback in reduced motion mode.
+ const imminent=bladeWarning(r)
+ if(imminent&&!r.holdGuard&&!(r.guardTime>0)&&!r.swing){
+  j.save();j.translate(w*.5,h*.5)
+  const k=Math.max(.94,u),hot=imminent.swing.heavy
+  j.scale(k,k);j.lineCap='round';j.lineWidth=1.77
+  j.strokeStyle=hot?'#ffcd85':'#b0efff'
+  const extra=g.reduced?0:Math.max(0,imminent.swing.at-imminent.swing.age-.065)*32
+  for(let side of [-1,1]){
+   j.beginPath();j.moveTo(side*(21+extra),-7);j.lineTo(side*(15+extra),0);j.lineTo(side*(21+extra),7);j.stroke()
+  }
+  j.restore()
+ }
+ // Enemy attack cue over the attacker's head.
  for(let actor of r.actors)if(actor.threat&&!actor.dead&&actor.swing?.age<actor.swing?.at&&sq(actor,r)<32){
   let s=actor.swing,t=clamp(s.age/s.at),pt=g.project(V(actor.x,actor.y+(actor.kneel?1.64:2.22),actor.z))
   if(pt.z>=1||Math.abs(pt.x)>1.24)continue
@@ -122,6 +172,7 @@ export function guides(ui){
   [t('Agacharte y robar','Crouch and steal'),'C + E'],
   [t('Golpear o cargar','Strike or charge'),t('Clic izq.','Left click')],
   [t('Cubrirte o desviar','Block or parry'),t('Clic der.','Right click')],
+  [t('Esquivar en combate','Dodge in combat'),t('Doble A, D o S','Double A, D or S')],
   [t('Correr y saltar','Sprint and jump'),'Shift · '+t('Espacio','Space')],
   [t('Herramientas y equipo','Tools and gear'),'Q · I'],
   [t('Plano y recuerdos','Map and ledger'),'M · J'],
@@ -245,7 +296,11 @@ function context(r,ui){
   }else if(n.angry)line=t('Hostil','Hostile')
   if(!dead&&n.stun>.097){
    use=t('Desarmar o perdonar','Disarm or spare')
-   if(n.shockUntil>r.time)line=t('Aturdido','Stunned')+'  ·  '+Math.ceil(n.shockUntil-r.time)+' s'
+   if(r.reversal?.victim===n.id&&a){
+     const gesture=ui.touch?t('Toca','Tap'):t('Clic','Click')
+     line=gesture+'  ·  '+(n.plate[a.id]>0?t('Arrancar ','Strip ')+label(r,a.id).toLowerCase():t('Contraatacar','Riposte'))
+    }
+    if(n.shockUntil>r.time)line=t('Aturdido','Stunned')+'  ·  '+Math.ceil(n.shockUntil-r.time)+' s'
   }
  }else if(kind==='pulse'||kind==='plateDoor'){
   const person=r.actors[n.resident]
@@ -270,7 +325,7 @@ function context(r,ui){
  }
  if(r.active==='build'&&!r.riding){name=label(r,plans[r.plan].id)+'  ·  '+plans[r.plan].cost;use='';line=r.ore+' '+label(r,'ore')}
  write('focusName',name);write('useLabel',use);write('zoneHint',line)
- show('nearThing',!!(name||use)&&!r.asleep&&!r.g.wire.drawing&&(!r.hearing||ui.touch||ui.town.locked))
+ show('nearThing',!!(name||use)&&!r.asleep&&!r.g.wire.drawing&&(!ui.town.freeWire||ui.touch||ui.town.locked))
  show('useBtn',!!use)
  show('zoneHint',!!line)
  const e=el('nearThing');if(e&&e.dataset.mood!==colour)e.dataset.mood=colour
@@ -289,13 +344,20 @@ function activeHint(ui,r){
   else msg=t('Une dos marcas para intercambiar heridas. Corta una vena para aturdir.   ·   Clic der.  Salir','Join two marks to swap wounds. Cut a vein to stun.   ·   Right click  Exit')
  }
  else if(r.active==='cut')msg=touch?t('Traza el corte. Dos dedos para mirar.','Draw a cut. Two fingers to look.'):t('Arrastra para cortar    ·    5  Oír la sangre    ·    Clic der.  Salir','Drag to cut    ·    5  Listen to blood    ·    Right click  Exit')
- else if(r.active==='lift')msg=t('Pulsa para arrancar. Repite para lanzar.','Press to pull. Press again to throw.')
+ else if(r.active==='lift'){
+  if(r.gripped||r.held)msg=touch?t('Toca el filo para lanzar. Cambia de herramienta para soltar.','Tap the blade to throw. Switch tools to let go.'):t('Clic  Lanzar     ·     Botón derecho  Soltar','Click  Throw     ·     Right click  Let go')
+  else if(r.ironAim)msg=t('Atraer por la coraza','Pull by the breastplate')+'   ·   '+r.ironAim.name
+  else msg=t('Apunta a una coraza, un muro o los escombros. Pulsa para atraer.','Aim at a breastplate, wall or rubble. Press to pull.')
+ }
  else if(r.crouch)msg=t('Agachado    ·    Roba sin testigos','Crouched    ·    Steal unseen')
 
+ else if(r.reversal)msg=t('Apunta a una placa y da un golpe rápido para ponértela.','Aim at a plate and tap attack to wear it.')
+ else if(r.active==='strike'&&r.actors.some(a=>a.swing?.target===-1&&!a.swing.fired&&!a.dead&&!a.hidden))msg=touch?t('Desvía al ver el reflejo. Mueve dos veces la palanca para esquivar.','Parry on the glint. Flick the stick twice to dodge.'):t('Desvía al ver el reflejo   ·   A, D o S dos veces para esquivar','Parry on the glint   ·   Double-tap A, D or S to dodge')
  else if(r.attackTime>0||r.danger>0)msg=touch?t('Mantén el filo para cargar el golpe','Hold the blade to charge a strike'):t('Mantén para cargar     ·     Botón derecho para desviar','Hold to charge     ·     Right click to parry')
  else if(r.tools.has('wire')&&r.g.wire.strokes===0&&r.time-r.bannerTime<17)msg=touch?t('En Acciones, elige «Oír la sangre» para unir dos pulsos.','Choose “Listen to blood” in Actions to join two pulses.'):t('5   Oír la sangre     ·     2   Cortar     ·     Q   Acciones','5   Listen to blood     ·     2   Cut     ·     Q   Actions')
  else if(r.time<19)msg=touch?t('Pulgar izquierdo para moverte. Arrastra para mirar.','Move with your left thumb. Drag to look.'):t('WASD  Moverte     ·     Ratón  Mirar     ·     Clic  Golpear','WASD  Move     ·     Mouse  Look     ·     Click  Strike')
  if(!touch&&!ui.town.locked&&ui.town.fallback&&r.active==='strike')msg=t('Arrastra para mirar     ·     Clic o F para golpear','Drag to look     ·     Click or F to strike')
+ if(r.pillar&&!r.riding)msg=pillarHint(r,touch)||msg
  if(r.saveFailed)msg=t('Guardado local no disponible','Local saving unavailable')
  return msg
 }

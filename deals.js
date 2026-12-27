@@ -83,6 +83,7 @@ function rescue(r,a){
  else if(aut.hp>31)aut.hp-=26
  else return
  a.injured=false;a.friend=true;a.follow=false;a.hp=a.max;a.trust=2
+ a.recovery={at:r.time,rising:true,pain:false}
  r.deeds.aid=true;rep(r,0,24)
  const n=r.actors[1]
  if(n.dead||n.removed&12||r.deeds.taxEnded){r.deeds.taxEnded=true;n.angry=false}
@@ -156,7 +157,7 @@ function takeAll(r,a){
 export function revive(r,a,byHouse=false){
  if(!a.dead||(!r.tools.has('crown')&&!(byHouse&&intact(r,a)))||r.vials<1||r.ore<3)return
  r.vials--;r.ore-=3;r.saves++
- Object.assign(a,{dead:false,fallAge:0,drain:0,drip:0,removed:0,tissue:[29,100,34,34,43,43],hp:a.max,stun:0,pace:1,angry:false,injured:false,kneel:0,swing:null,focus:null,target:null,retaliate:0,alarm:0,flee:false,repeat:1,grudge:false,known:true,friend:true})
+ Object.assign(a,{dead:false,fall:null,fallAge:0,drain:0,drip:0,removed:0,tissue:[29,100,34,34,43,43],hp:a.max,stun:0,pace:1,angry:false,injured:false,kneel:0,swing:null,focus:null,target:null,retaliate:0,alarm:0,flee:false,repeat:1,grudge:false,known:true,friend:true})
  a.resurrection++;a.trust=1;a.shockUntil=0
  a.y=r.floor(a.x,a.z,.054);r.flying=r.flying.filter(f=>f.owner!==a.id)
  rep(r,a.faction,14)

@@ -30,7 +30,7 @@ export function beginLife(r){
   echoes:[],imprint:null,ore:0,coins:3,vials:1,tools:new Set(),weapons:[true,false,false],spares:[],active:'strike',prevActive:'strike',
   rep:[0,0,0],wanted:[0,0,0],heat:[0,0,0],deeds:{},changes:0,crimes:0,slain:0,collateral:0,bled:0,returns:0,saves:0,
   spells:[],allies:[],panel:'',subject:null,actionLine:'',hover:null,hot:null,under:null,drawback:false,
-  guardTime:0,defend:0,charge:0,cool:0,hitStop:0,damageKick:0,wind:100,attackTime:0,blockAge:1,
+  guardTime:0,shield:0,parries:0,binds:0,intercepts:0,defend:0,charge:0,cool:0,hitStop:0,damageKick:0,wind:100,attackTime:0,blockAge:1,
   danger:0,lockTime:0,healTime:0,stagger:0,bullet:0,dialogueTime:0,delight:0,viewKick:0,
   bannerTime:0,bannerName:'',whisper:'',whisperTime:0,whisperer:null,tintTime:0,
   level:0,selected:0,savedAt:0,voice:0,signs:[],injury:0,returnClock:0,talkCount:0,resting:0,canAct:true,
@@ -63,7 +63,7 @@ export function grant(r,type,qty=1,silent=false){
    const hints={
     wire:['El hilo corta el metal. Si eliges «Oír la sangre», une dos marcas para intercambiar heridas y casas.','Wire cuts metal. Choose “Listen to blood” and join two marks to trade wounds and houses.'],
     core:['Levanta muros, puentes y refugios con chatarra.','Build walls, bridges and shelters out of scrap.'],
-    fist:['Arranca una pieza y lánzala contra otra.','Rip a piece free and hurl it.'],
+    fist:['Atrae una piedra o a alguien con coraza. Pulsa de nuevo para lanzar.','Pull stone or a person in armour. Press again to throw.'],
     crown:['La corona puede devolver el pulso a un muerto o guardar su rostro en tu equipo.','The crown can revive a fallen citizen or keep their face in your gear.']
    }
    r.record(...hints[type])

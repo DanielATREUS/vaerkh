@@ -49,13 +49,18 @@ export function breakKnot(r,n){
  a.hp=Math.max(1,a.hp-14)
  const at=V(a.x,a.y+1.17,a.z)
  if(sq(a,r)<1250){
+  if(!r.frayed&&r.world.sites.length&&sq(h,r)<1250){
+   r.afterbeats??=[]
+   r.afterbeats.push({time:r.time,points:knot(r,a),who:a})
+   if(r.afterbeats.length>6)r.afterbeats.shift()
+  }
   r.g.fx.wave(at,1.451,vein,.819,.719)
   r.g.fx.burst(at,fire,31,.841)
   r.g.sfx.play('chain',.792,.66)
  }
  r.sundered=(r.sundered||0)+1
  r.record('Se paró el segundo corazón de '+a.name+' en la casa '+(h.houseId+1)+'.',a.name+' lost the second heart in house '+(h.houseId+1)+'.')
- if(sq(a,r)<381||sq(h,r)<68)r.note(a.name+'   ·   '+r.say('Sin vínculo. Puedes desarmarle.','Unbound. You can disarm them.'),3.41)
+ if(sq(a,r)<381||sq(h,r)<68)r.note(r.say('Se paró el segundo corazón de '+a.name,a.name+'’s second heart stopped'),3.41)
  r.changed()
 }
 export function secondChance(r){
@@ -88,6 +93,7 @@ export function pulseStep(r,dt){
   r.g.sfx.play('heartbeat',1,1.092-.13*Math.sin(.11*r.time))
  }
 
+ if(r.afterbeats?.length)r.afterbeats=r.afterbeats.filter(p=>r.time-p.time<1.46)
  if(r.frayed&&r.time-r.frayed.time>1.17)r.frayed=null
  if(r.splice&&r.time-r.splice.t>1.25)r.splice=null
 }
@@ -176,6 +182,16 @@ export function drawPulse(r){
  const g=r.g,fx=g.fx,t=r.time,cam=g.view.camera
  const eye=cam.position,sense=r.panel||r.riding?0:(r.sense||0)
  g.view.post.listening.value=sense
+ if(!r.panel&&!r.riding)for(const e of r.afterbeats||[]){
+  const u=clamp((t-e.time)/1.46),energy=1-smooth(u)
+  const pts=e.points
+  for(let i=1;i<=spans;i++){
+   const h=i/spans,packet=Math.exp(-134*(h-1+u*1.396)**2)
+   let p=pts[i-1],q=pts[i]
+   fx.line(p,q,.021+.039*packet,vein,(.65+1.86*packet)*energy)
+   if(packet>.26){fx.glow(p,.368,vein,energy*.39);fx.dot(p,.051,pearl,energy)}
+  }
+ }
  r.hooks=[]
  for(const a of r.actors){
   const h=homeOf(r,a),n=h.pulse,plate=h.plate
@@ -203,7 +219,8 @@ export function drawPulse(r){
     fx.dot(v,.043,fire,.86)
    }
   }
-  if(sense<.021||!eligible(r,a))continue
+  const filigree=r.pillar&&h===r.world.sites[1]&&!r.panel&&!r.riding&&t<12?.39*(1-smooth((t-8)*.25)):0
+  if(sense<.021&&!filigree||!eligible(r,a))continue
   const curve=knot(r,a)
   if(r.hearing&&sq(a,r)<196&&sense>.12){
    const at=curve[0].clone()
@@ -216,7 +233,7 @@ export function drawPulse(r){
   if(r.splice)drawJoin(r,a,curve)
   const bright=r.hover?.item===a||r.bond===a.id||r.pin?.tracking===a.id
   const colour=a.dead?frozen:bright?artery:vein
-  const energy=sense*(bright?1.24:1)*(.592+clamp(1-sq(r,a)/577)*.584)
+  const energy=Math.max(sense,filigree)*(bright?1.24:1)*(.592+clamp(1-sq(r,a)/577)*.584)
   const clock=(t*.522+a.id*.329)%1
   const normal=V(n.p.z-a.z,0,a.x-n.p.x).normalize()
   let prior

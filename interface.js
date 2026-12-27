@@ -1,4 +1,5 @@
 import {T,V,PI,TAU,clamp,smooth,mix,ease} from './forge.js'
+import {lastPillar} from './pillar.js'
 import {HandsOn} from './handsOn.js'
 import {visit,confirmation,futures} from './futures.js'
 import {screens,updateStreet,streetInk,guides} from './streets.js'
@@ -20,7 +21,8 @@ const keycap=a=>`<kbd>${a}</kbd>`
 export class Interface{
  constructor(g){
   this.g=g;this.canvas=el('world');this.ui=el('ui');this.ink=el('hud');this.pen=this.ink.getContext('2d')
-  this.lang=g.lang=read('language',navigator.language?.toLowerCase().startsWith('es')?'es':'en')
+  const search=new URLSearchParams(location.search),requested=search.get('lang')
+  this.lang=g.lang=['es','en'].includes(requested)?requested:read('language',navigator.language?.toLowerCase().startsWith('es')?'es':'en')
   this.text=k=>localize(k,this.lang)
   this.touch='ontouchstart'in window||matchMedia('(pointer:coarse)').matches
   this.performance=read('quality',-1)
@@ -30,6 +32,7 @@ export class Interface{
   this.keys=new Set();this.active=null;this.modal='';this.state='';this.clean=false;this.lastZoom=0;this.touchPoints=new Map()
   this.track={x:0,y:0};this.joystick=null;this.finger=null;this.drag=null;this.hiddenUI=false
   this.town=new HandsOn(this);g.gore=read('gore',true)
+  if(search.get('duel')==='1'&&g.mode==='menu')this.modal='duel'
   this.resize();this.draw();this.bind()
  }
  get quality(){return this.performance===-1?this.autoQuality:this.performance}
@@ -63,9 +66,25 @@ export class Interface{
     <h1 aria-label="${l('title')}">${wordmark}</h1>
     <p class="premise">${l('premise')}</p>
     <div class="entrance">${this.primary('play',carry?'continueCity':'enterCity')}</div>
+    <button class="quick" type="button" data-do="duel">${ico('armour')}<span>${l('duel')}</span><i></i><b>${l('pillarTitle')}</b></button>
     <div class="more">${this.btn('demo','watch','film')}<i></i>${this.btn('echo','echo','echo')}<i></i>${this.btn('lab','archive','lab')}</div>
    </main>
    <div class="menuFooter">${this.btn('help','instructions','scope')}${location.protocol!=='file:'&&document.querySelector('meta[name=vaerkh-studio]')?`<a class="link studio" target="_blank" rel="noopener" href="./making-of/?lang=${this.lang}">${this.lang==='es'?'Cómo se hizo':'Making of'}</a>`:''}${carry?this.btn('futures','futures','rotate'):''}${this.highscore()? `<span class="scoreMini">${l('record')} &ensp; <b>${fmt(this.highscore(),this.lang)}</b></span>`:''}</div>`
+ }
+ pillarMenu(){
+  const es=this.lang==='es',t=(a,b)=>es?a:b
+  const paths=[
+   ['lift',t('Imán','Magnet'),t('Atrapa a Orso por la coraza y lánzalo contra el pilar.','Seize Orso by the breastplate and hurl him at the pillar.')],
+   ['strike',t('Acero','Steel'),t('Desvía su espada y arráncale el yelmo.','Parry his blade and wrench off his helm.')],
+   ['listen',t('Hilo','Wire'),t('Pasa a Orso las heridas de Iria y el vínculo con su casa.','Give Orso her wounds and bind him to her house.')]
+  ]
+  return `<div class="shade"><section class="panel pillar" role="dialog" aria-modal="true" aria-label="${this.text('pillarTitle')}">
+   ${this.icon('close','back','close','corner')}${fillet}
+   <h2>${this.text('pillarTitle')}</h2>
+   <p>${t('Un solo pilar sostiene la casa de Iria. Dentro late su segundo corazón.','One pillar holds up Iria’s house. Inside beats her second heart.')}</p>
+   <div class="threeWays">${paths.map(([kind,name,why])=>`<button data-do="${'pillar'+kind}"><i></i><strong>${name}</strong><span>${why}</span></button>`).join('')}</div>
+   <small>${t('Recuerdo jugable · Tu partida se conserva','Playable memory · Your saves stay intact')}</small>
+  </section></div>`
  }
  highscore(){return read(this.hard?'bestExpert':'best',0)}
  how(){
@@ -202,9 +221,11 @@ export class Interface{
   document.body.className=[g.mode,this.touch?'touch':'',g.paused?'paused':'',g.ended?'ended':'',g.photo?'photo':'',this.modal?'modal':'',this.clean?'clean':'',g.reduced?'reduce':''].join(' ')
   let content=g.mode==='menu'?this.title():g.mode==='lab'?this.lab():g.echo?this.sandbox():g.realm?(g.photo?this.photo():g.paused?'':screens(this)):g.ended?this.result():g.photo?this.photo():this.controls()
   if(this.modal==='settings')content+=this.box('settingsTitle',this.options())
+  else if(this.modal==='duel')content+=this.pillarMenu()
   else if(this.modal==='help')content+=this.box('instructions',this.how())
   else if(this.modal==='newWorld')content+=confirmation(this)
   else if(this.modal==='futures')content+=futures(this)
+  else if(g.paused&&g.realm?.pillar)content+=this.box('pillarTitle',this.how(),this.primary('resume','resume')+`<div class="more savedOptions">${this.btn('again','replayPillar','rotate')}${this.btn('duel','anotherPillar','armour')}${this.btn('settings','settings','settings')}${this.btn('home','home','exit')}</div>`)
   else if(g.paused&&g.realm)content+=this.box('paused',this.how(),this.primary('resume','resume')+`<div class="more savedOptions">${this.btn('saveWorld','store','lab')}${this.btn('futures','futures','rotate')}${this.btn('settings','settings','settings')}${this.btn('home','home','exit')}</div>`)
   else if(g.paused&&!g.demo)content+=this.box('paused',this.how(),this.primary('resume','resume')+`<div class="more">${this.btn('restart','restart','rotate')}${this.btn('settings','settings','settings')}${this.btn('home','home','exit')}</div>`)
   ui.innerHTML=content
@@ -363,12 +384,15 @@ export class Interface{
   this.g.input.turn=this.g.input.lift=0;this.g.input.focus=0
   if(el('knob'))el('knob').style.transform=''
  }
- enter(mode,resume=false){
+ enter(mode,resume=false,tool=null){
   if(this.g.realm){this.town.unlock();if(mode!=='realm')this.g.realm.save()}
   this.clear();this.modal='';this.clean=false;this.ui.classList.remove('cutscene');this.g.saved=false
   this.g.start(mode,mode==='realm'?resume:this.hard&&mode==='game')
   if(mode==='lab')this.g.chooseModel(0)
-  if(mode==='realm')this.town.attach()
+  if(mode==='realm'){
+   if(tool)lastPillar(this.g.realm,tool)
+   this.town.attach()
+  }
   this.draw();this.g.render()
  }
  pause(force=null){
@@ -388,6 +412,11 @@ export class Interface{
    case 'back':if(this.modal)this.modal=this.modal==='newWorld'?'futures':'';else this.pause(false);break
    case 'home':this.enter('menu');return
    case 'play':this.enter('realm',true);return
+   case 'duel':if(g.mode==='menu'||g.realm?.pillar&&g.paused)this.modal='duel';break
+   case 'again':if(g.realm?.pillar&&g.paused)this.enter('realm',false,g.realm.pillar.tool);return
+   case 'pillarlift':case 'pillarstrike':case 'pillarlisten':
+    if(this.modal==='duel')this.enter('realm',false,action.slice(6))
+    return
    case 'wipe':if(this.modal==='newWorld')visit(this,'wipe',this.resetSlot);return
    case 'visit':case 'fork':case 'freshSlot':case 'resetSlot':
     if(this.modal==='futures')visit(this,action,val)

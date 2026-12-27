@@ -1,6 +1,7 @@
 // In-game copy is kept separate from drawing code. Each line is English / Spanish.
 export const words={
  futures:['Other lives','Otras vidas'],
+ duel:['Duel','Duelo'],pillarTitle:['The last pillar','El último pilar'],replayPillar:['Play again','Repetir'],anotherPillar:['Change weapon','Cambiar de arma'],
  continueCity:['Continue','Continuar'],enterCity:['Enter the city','Entrar en la ciudad'],store:['Save city','Guardar partida'],bloodFX:['Blood and flying limbs','Sangre y restos visibles'],newWorld:['New city','Nueva ciudad'],newWarning:['Only the selected life will be replaced. The other two stay as they are.','Solo se sustituirá la vida seleccionada. Las otras dos se conservarán.'],createCity:['Start again','Empezar de nuevo'],
  echo:['Ruin lab','Ruina libre'],shear:['Cut','Cortar'],orbit:['Orbit','Girar'],fallen:['Fallen','Caídas'],echoRecall:['Recall','Pulso'],
  echoHint:['Draw a cut. Rewind and cut again to change what falls.','Traza un corte. Rebobina y vuelve a cortar para cambiar la caída.'],

@@ -1,6 +1,7 @@
 import {PI,TAU,V,clamp} from './forge.js'
 import {grant,label,partName,armourMax,factionName,zoneName,fitPlate,removePlate,putLoot,identity,report,rep,soften,heal} from './goods.js'
 import {aimRay,focus} from './sight.js'
+import {tapStep} from './duel.js'
 import {plans,selectTool,wireTap} from './civic.js'
 import {openPanel,finishPanel,actions} from './deals.js'
 import {previous,saveCity} from './ledger.js'
@@ -16,9 +17,10 @@ export class HandsOn{
  get r(){return this.g.realm}
  get active(){return this.r&&!this.g.photo&&!this.g.paused&&!this.ui.modal}
  get locked(){return document.pointerLockElement===this.canvas}
+ get freeWire(){return this.r?.hearing||this.r?.pillar&&this.r.active==='cut'}
  get data(){return previous()}
  lock(){
-  if(this.r?.hearing){this.unlock();return}
+  if(this.freeWire){this.unlock();return}
   if(!this.active||this.r.panel||this.ui.touch||this.locked||this.manual)return
   if(!this.canvas.requestPointerLock){this.fallback=true;return}
   try{
@@ -35,7 +37,7 @@ export class HandsOn{
   this.r?.clear()
   this.pulsePointer=null
   this.contacts.clear();this.pressed.clear();this.stick=null;this.left=null;this.right=null
-  this.ui.ui.classList.remove('riposte','mounted','sketch')
+  this.ui.ui.classList.remove('riposte','mounted','sketch','warnSteel')
   this.display=''
  }
  attach(){
@@ -100,7 +102,7 @@ export class HandsOn{
    case 'cycle':r.plan=(r.plan+(i<0?1:plans.length-1))%plans.length;break
    case 'turn':if(r.active==='build')r.turn=(r.turn+1)%4;else if(r.active==='cut')r.seamAngle=r.seamAngle?0:PI*.5;else if(r.world.panes.some(n=>n.state===1))r.world.recall(true);break
    case 'wiretap':if(r.active==='cut')wireTap(r);break
-   case 'store':if(!r.save(true))r.note(r.say('No se pudo guardar','Save failed'));break
+   case 'store':if(!r.save(true)&&!r.pillar)r.note(r.say('No se pudo guardar','Save failed'));break
    case 'photo':this.togglePhoto();return
   }
  }
@@ -150,10 +152,11 @@ export class HandsOn{
   }
   if(r.asleep)return true
   r.keys.add(e.code)
+  if(['KeyA','KeyD','KeyS'].includes(e.code))tapStep(r,e.code==='KeyS'?0:e.code==='KeyD'?1:-1)
   if(e.code==='KeyF'){
    if(r.active==='cut')wireTap(r)
    else r.primary()
-  }else if(e.code==='KeyX'||e.code==='KeyZ'){const free=r.hearing;r.secondary(true);if(free)this.lock()}
+  }else if(e.code==='KeyX'||e.code==='KeyZ'){const free=this.freeWire;r.secondary(true);if(free)this.lock()}
   else if(e.code==='KeyP')this.togglePhoto()
   else if(e.code==='F1'){this.ui.pause(true)}
   else if(e.code==='KeyL')this.ui.go('sound')
@@ -181,6 +184,10 @@ export class HandsOn{
   let len=Math.max(Math.hypot(rx,ry),p.width*.36)
   const r=this.r
   r.touchWalk.x=rx/len;r.touchWalk.y=-ry/len
+  if(!this.stick.step&&Math.hypot(rx,ry)>p.width*.264&&(Math.abs(rx)>Math.abs(ry)||ry>0)){
+   this.stick.step=true
+   tapStep(r,Math.abs(ry)>Math.abs(rx)?0:rx<0?-1:1)
+  }
   const k=p.width*.317
   el('townKnob').style.transform='translate('+rx/len*k+'px,'+ry/len*k+'px)'
  }
@@ -193,7 +200,7 @@ export class HandsOn{
   const touch=e.pointerType==='touch'
   let pt={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0,button:e.button,touch,cut:false}
   if(e.button===2){
-   const free=r.hearing
+   const free=this.freeWire
    this.right=pt.id;r.secondary(true);if(free)this.lock();return
   }
   if(e.button!==0&&e.button!==1)return
@@ -261,7 +268,7 @@ export class HandsOn{
  bind(){
   const c=this.canvas,ui=this.ui,g=this.g
   document.addEventListener('pointerlockchange',()=>{
-   if(this.locked){this.fallback=false;this.releasing=false;if(this.r?.hearing)this.unlock();return}
+   if(this.locked){this.fallback=false;this.releasing=false;if(this.freeWire)this.unlock();return}
    const shouldPause=!this.releasing&&this.active&&!this.r?.panel&&!this.ui.touch
    this.releasing=false
    if(shouldPause){this.fallback=true;ui.pause(true)}

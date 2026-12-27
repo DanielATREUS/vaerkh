@@ -3,11 +3,16 @@
 // invalidate just the cached navigation revision, not the physical world.
 import {V,PI,TAU,clamp,smooth,mix,ease,random,damp} from './forge.js'
 import {dist,sq,direction,angle,faces,line,sees} from './sight.js'
+import {stepIron} from './lodestone.js'
+import {stepFall} from './ragdoll.js'
+import {footwork,playerBody,pathName,edgeSegment,sweep,recoverFooting,clash} from './fencing.js'
+import {actorPose} from './actors.js'
 import {checkOrder} from './names.js'
 import {identity,rep} from './goods.js'
 import {hurt,hurtYou,bleed,kill} from './combat.js'
 import {canal,district} from './borough.js'
 import {safeFoot} from './population.js'
+import {bindSteel,hitBarrier,circle} from './duel.js'
 import {stairs} from './traversal.js'
 const side=199,count=side*side,stride=.713,extent=(side-1)/2
 const toWorld=j=>(j-extent)*stride,toGrid=x=>clamp(Math.round(x/stride+extent),1,side-2)
@@ -124,7 +129,7 @@ function wander(r,a){
  a.goal={x,z};a.pace=speed;a.wait=1.871+rng()*6.67
 }
 function fleeGoal(r,a){
- let opposite=direction(r,a)
+ let opposite=direction(a.danger&&a.alarm>r.time?a.danger:r,a)
  let [x,y,z]=safeFoot(r,a.x+Math.sin(opposite)*9.67,a.z+Math.cos(opposite)*9.67)
  a.goal={x,z};a.wait=.691
 }
@@ -189,25 +194,49 @@ function walk(r,a,dest,speed,dt,combat=false){
  return moved
 }
 function windUp(r,a,target){
- const h=!!a.weapon&&(a.rank===2?r.r()<.661:r.r()<.258)
- let wait=a.weapon?(h?.899:.642):.533
- a.swing={target:target===r?-1:target.id,heavy:h,age:0,fired:false,at:wait,length:wait+.481}
- a.repeat=wait+.943+r.r()*.881
- if(dist(a,r)<6.31)r.g.sfx.play('swish',.464,.689)
+ const n=a.chain=(a.chain??-1)+1
+ a.flank=0
+ const h=!!a.weapon&&(a.rank===2?r.r()<.586:r.r()<.243)
+ const d=dist(a,target),near=d<.936
+ const move=pathName(a.weapon,h,n)
+ const wait=a.weapon?(h?.899:move==='point'?.581:.642):.533
+ let targetY=(target===r?-r.lower:-(target.kneel||0)*.417)+target.y+1.291
+ if(h)targetY+=.166
+ if(move==='return')targetY-=.286
+ const aimY=clamp((targetY-(a.y+2.921*a.scale))/Math.max(.824,d),-.916,.487)
+ a.swing={target:target===r?-1:target.id,heavy:h,move,age:0,fired:false,at:wait,length:wait+(h?.607:.466),aimY,near}
+ a.repeat=wait+(near?1.017:.876)+r.r()*.731
+ if(dist(a,r)<6.31)r.g.sfx.play('dress',.29,h?.717:.863)
 }
 function commit(r,a,s){
  const target=s.target===-1?r:r.actors[s.target]
- if(!target||target.dead||target===r&&(r.asleep||r.riding)||a.removed&12&&(a.removed&12)===12)return
- const behind=Math.abs(angle(direction(a,target)-a.yaw))>1.32
- if(behind||dist(a,target)>(a.weapon?2.151:1.48)||Math.abs(a.y-target.y)>1.681||!line(r,a,target))return
- const id=[1,1,1,0,2,3,4,5][r.r()*8|0]
+ if(!target||target.dead||target===r&&(r.asleep||r.riding)||(a.removed&12)===12)return
+ const d=dist(a,target)
+ const live=d<=(a.weapon?2.36:1.518)&&Math.abs(a.y-target.y)<=1.681
+ const body=target===r?playerBody(r):target
+ if(live)actorPose(body,r.time)
+ const edge=edgeSegment(a,actorPose(a,r.time))
+ const hit=live?sweep(s,edge,body,.034):null
+ if(hitBarrier(r,a,s,edge,hit))return
+ if(target===r&&bindSteel(r,a,edge))return
+ if(!hit||!line(r,a,target))return
+ // The blade has to enter a capsule during the committed part of the arc.
+ // A turn or an intervening pillar may still save the intended victim.
+ const {id,p:impact}=hit
+ if(!line(r,a,target,impact.y-target.y,.015))return
+ s.fired=true
  const p=V(a.x,a.y+1.271,a.z)
  let power=(a.weapon===2?18:a.weapon===1?13:8)*(s.heavy?1.531:1)*(a.rank===2?1.126:1)
  if(r.world.dwellings[a.id]?.pulse.state!==0)power*=.64
  if(target===r)hurtYou(r,power,p,id,a)
  else{
-  const at=V(target.x,target.y+1.24,target.z)
-  hurt(r,target,id,at,at.clone().sub(p).normalize(),power*1.381,a.weapon?'blade':'fist',a.id,s.heavy)
+  const dir=impact.clone().sub(p).normalize()
+  if(target.guard>.477&&Math.abs(angle(direction(target,a)-target.yaw))<1.396&&!s.heavy){
+   s.blockedAt=s.age;clash(r,impact,dir,.673)
+   if(sq(r,a)<56)r.g.sfx.play('block',.54,.793)
+   return
+  }
+  hurt(r,target,id,impact,dir,power*1.381,a.weapon?'blade':'fist',a.id,s.heavy)
  }
 }
 function decide(r,a){
@@ -229,7 +258,7 @@ function decide(r,a){
  if(a.retaliate>r.time&&a.target>=0&&!r.actors[a.target]?.dead)return r.actors[a.target]
  if(a.friend||a.follow||a.pact){
   let best=null,dd=15
-  for(let enemy of r.actors)if(enemy!==a&&!enemy.dead&&enemy.angry&&!enemy.flee&&dist(enemy,a)<dd){
+  for(let enemy of r.actors)if(enemy!==a&&!enemy.dead&&enemy.angry&&!enemy.flee&&!(enemy.shockUntil>r.time)&&!enemy.iron?.held&&dist(enemy,a)<dd){
    dd=dist(enemy,a);best=enemy
   }
   if(best)return best
@@ -239,10 +268,11 @@ function decide(r,a){
 function updateOne(r,a,dt){
  if(a.hidden)return
  a.y=Math.max(-1.618,a.y)
- let ground=r.floor(a.x,a.z,a.y)
+ let ground=a.dead?r.floor(a.x,a.z,a.y):r.footing(a.x,a.z,a.y)
+ if(a.iron&&!a.dead)ground=a.y
  if(ground<a.y-.021){a.vy-=16.42*dt;a.y=Math.max(ground,a.y+a.vy*dt)}
  else {a.y=ground;a.vy=0}
- if(a.dead){a.fallAge+=dt;return}
+ if(a.dead){a.fallAge+=dt;stepFall(r,a,dt);return}
  if(a.y<-.93){
   let [x,h,z]=safeFoot(r,Math.sign(a.x)*(Math.abs(a.x)<21.5?17.22:25.971),a.z)
   a.x=x;a.y=h;a.z=z;a.route=[];a.stun=1.13
@@ -257,9 +287,14 @@ function updateOne(r,a,dt){
   }
   a.drip=Math.max(0,a.drip-dt)
  }
+ if(a.iron){stepIron(r,a,dt);return}
  if(a.repeat>0)a.repeat=Math.max(0,a.repeat-dt)
  const d=dist(r,a),wounded=!!(a.removed&48)
- a.kneel=damp(a.kneel,a.injured||wounded||a.shockUntil>r.time?1:0,6.91,dt)
+ if(a.danger&&a.alarm<=r.time)a.danger=null
+ const since=a.recovery?r.time-a.recovery.at:99
+ if(a.recovery&&(since>4.11||a.swing||a.iron||a.speed>.77||a.flinch>.23))a.recovery=null
+ const braced=a.recovery?.rising?1-ease(.11,.942,since):0
+ a.kneel=damp(a.kneel,a.injured||wounded||a.shockUntil>r.time?1:a.duckUntil>r.time?.481:braced,6.91,dt)
  const delta=angle(direction(a,r)-a.yaw)
  const turning=d<5.447&&!r.riding&&!r.asleep&&(a.angry||a.id===0||Math.abs(delta)<1.473||a.friend||a.talked)
  const head=turning?clamp(delta,-1.03,1.03):Math.sin(r.time*.751+a.id*109)*.259
@@ -275,17 +310,29 @@ function updateOne(r,a,dt){
   a.nextDecision=r.time+(d<9?.094:.417)+r.r()*.063
  }
  let threat=a.focus===-1?r:a.focus==null?null:r.actors[a.focus]
+ // Companions leave a collapsed collector to the player's judgement. A
+ // hostage in the gauntlet is no longer an immediate threat either.
+ if(threat&&threat!==r&&!(threat.retaliate>r.time)&&(threat.shockUntil>r.time||threat.iron?.held||threat.stun>.427&&threat.kneel>.71))threat=null
  if(threat?.dead||threat===r&&(r.asleep||r.riding))threat=null
  a.threat=!!threat&&!a.flee
  let moved=false
  if(a.swing){
   const s=a.swing;s.age+=dt
-  if(!s.fired&&s.age>=s.at){s.fired=true;commit(r,a,s)}
+  if(!s.hissed&&s.age>s.at-.192){
+   s.hissed=true
+   if(d<8.18)r.g.sfx.play('swish',.711,s.heavy?.731:1.037,clamp(Math.sin(direction(r,a)+r.yaw),-.8,.8))
+  }
+  if(!s.fired&&s.age>=s.at-.071&&s.age<s.at+.097)commit(r,a,s)
   if(s.age>=s.length)a.swing=null
  }
  if(a.injured){
   a.speed=0
   if(turning)a.yaw+=clamp(delta,-.57,.57)*Math.min(1,dt*.604)
+  return
+ }
+ if(a.recovery?.rising&&since<1.53&&!a.angry&&!a.danger&&!a.swing){
+  a.speed=damp(a.speed,0,19,dt);a.threat=false
+  if(turning)a.yaw+=delta*Math.min(1,dt*1.541)
   return
  }
  const frozen=(a.role==='tax'&&!r.deeds.taxEnded||a.role==='trader')&&d<5.471&&!a.angry
@@ -294,12 +341,13 @@ function updateOne(r,a,dt){
   a.wait-=dt
   if(!wounded)moved=walk(r,a,a.goal,3.717,dt)
  }else if(threat){
-  const reach=a.weapon?1.716:1.101
+  const reach=a.weapon===2?1.659:a.weapon===1?1.431:1.028
   const tooFar=dist(a,threat)>reach||Math.abs(a.y-threat.y)>1.315||!line(r,a,threat)
   if(!a.swing||a.swing.age<a.swing.at*.657)a.yaw+=angle(direction(a,threat)-a.yaw)*Math.min(1,dt*10.36)
-  if(tooFar&&!a.swing&&!wounded&&!a.station)moved=walk(r,a,threat,a.weapon?2.797:3.021,dt,true)
+  if(circle(r,a,threat,dt))moved=true
+  else if(tooFar&&!a.swing&&!wounded&&!a.station)moved=walk(r,a,threat,a.weapon?2.797:3.021,dt,true)
   else if(!tooFar&&a.repeat<=0&&!a.swing&&(a.removed&12)!==12&&line(r,a,threat))windUp(r,a,threat)
-  a.guard=damp(a.guard,!a.swing&&a.weapon&&a.repeat>.72&&a.repeat<1.026?.913:0,18.64,dt)
+  a.guard=damp(a.guard,!a.swing&&a.weapon&&a.repeat>.546&&a.repeat<1.064?.917:0,18.64,dt)
  }else if(a.follow&&!r.riding&&!r.asleep&&!wounded){
   a.guard=0
   if(d>2.66||Math.abs(a.y-r.y)>.864||!line(r,a,r))moved=walk(r,a,r,d>7.23?5.721:2.477,dt,true)
@@ -319,10 +367,20 @@ function updateOne(r,a,dt){
 export function stepPeople(r,dt){
  for(let f=0;f<3;f++)r.heat[f]=Math.max(0,r.heat[f]-dt)
  r.plans=0
+ if(!r.riding)footwork(r,playerBody(r),dt)
  for(let a of r.actors){
-  if(a.dead&&a.fallAge>.84&&a.y<=.013)continue
+  if(a.dead&&(a.fall?a.fall.sleep&&a.fall.rev===r.navVersion&&Math.abs(a.vy)<.011:a.fallAge>.84&&a.y<=.013))continue
   const period=sq(a,r)<121||a.angry||a.follow||a.friend||a.dead?1:6
-  if((r.tickno+a.id)%period===0)updateOne(r,a,dt*period)
+  if((r.tickno+a.id)%period===0){
+   const delta=dt*period
+   if(!a.iron)recoverFooting(r,a,delta)
+   updateOne(r,a,delta)
+   if(!a.hidden&&!a.dead){
+    a.alertness=damp(a.alertness||0,a.threat&&!a.stun?1:0,9.7,delta)
+    if(!a.iron&&sq(a,r)<158)footwork(r,a,delta)
+    else a.soles=null
+   }
+  }
  }
  if(r.time>1.141&&!r.deeds.arrival&&r.time>=(r.whisperTime||0)&&sq(r,r.actors[0])<14&&r.actors[0].injured&&!r.actors[0].dead&&!r.actors[1].angry&&!r.actors[1].dead){
   r.deeds.arrival=true
