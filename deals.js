@@ -244,6 +244,7 @@ export function actions(r){
      r.menuRevision++
     })
     if(!r.deeds.aid&&!a.stolen)mark('bag','Quitarle el hilo','Steal her wire',()=>{
+     if(!r.tools.has('wire')&&!r.sutured)r.firstThread=9
      a.stolen=true;a.bag=a.bag.filter(k=>k!=='wire')
      mail('wire');report(r,a,1,true)
      finishPanel(r,t('Tienes el hilo. Con «Oír la sangre» puedes pasarle sus heridas a Orso.','You have the wire. Use “Listen to blood” to give Orso her wounds.'),4.633)

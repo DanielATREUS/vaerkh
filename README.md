@@ -17,7 +17,7 @@ Try this first. Talk to Iria with **E**, take her wire and press **5**. Start on
 - **Move** with WASD. Look with the mouse. Drag to turn if the browser blocks pointer lock. Shift runs and Space jumps. Use V to change perspective.
 - **Act** with E. C crouches. C then E attempts a theft. F or a left click strikes. Hold to charge. A timed right click parries. H spends a vial.
 - **Choose tools** with Q. I opens gear. M opens a map where you can place a marker. J opens your ledger. K saves. Esc pauses. P opens the in-game camera.
-- **Use the wire** with 2 for a material cut or 5 to hear blood. In listening mode draw across a vein to stun its owner. Start on a pulse marker and drag to another to swap wounds and houses. Release away from a second marker to cancel a join.
+- **Use the wire** with 2 for a material cut or 5 to hear blood. Listening frees the pointer. Turn with the arrow keys or a middle-button drag. Draw across a vein to stun its owner. Start on a pulse marker and drag to another to swap wounds and houses. Release away from a second marker to cancel a join.
 - **Reshape the district** with 3 after finding the gauntlet or 4 after acquiring a mould. Turn with R and change plans with B or the wheel. The shield button or right click returns to melee.
 - **Free Elia** by bringing down the two belfries and breaking the eye of the rose window. G calls her once all 80 panes have reached her wings. Fly with WASD, climb with Space, descend with Shift and hold the primary action to breathe fire. G or E lands.
 

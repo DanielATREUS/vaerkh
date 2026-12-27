@@ -107,7 +107,11 @@ export function stitchMarks(ui){
  if(!r.hearing||!hooks?.length)return
  const j=ui.pen,s=g.h*.5,W=g.w,H=g.h,m=Math.max(.762,ui.scale)
  const {start,finish}=linkPrompt(r)
- const aim=hooked(r,g.wire.drawing?g.wire.path.at(-1):{x:0,y:0})
+ const pointer=ui.town.locked?{x:0,y:0}:ui.town.pulsePointer
+ const aim=g.wire.drawing?hooked(r,g.wire.path.at(-1)):pointer?hooked(r,pointer):null
+ // Show names and house numbers before a player commits to the stroke.
+ const distance=h=>h.at.distanceToSquared(g.view.camera.position)
+ const near=[...hooks].filter(h=>distance(h)<31).sort((a,b)=>distance(a)-distance(b)).slice(0,2)
  const rects=[]
  j.save();j.textAlign='center';j.textBaseline='middle'
  for(const h of [...hooks].sort((a,b)=>Number(b===start||b===finish||b===aim)-Number(a===start||a===finish||a===aim))){
@@ -131,7 +135,7 @@ export function stitchMarks(ui){
    j.beginPath();j.moveTo(R*.81*sign,0);j.lineTo(R*1.317*sign,0);j.stroke()
   }
   j.restore()
-  if(!focused&&(!start||W<600))continue
+  if(!focused&&!near.includes(h)&&(!start||W<600))continue
   const text=p.name.toUpperCase()+'   ·   '+(h.id+1)
   j.font='600 '+Math.max(13,15*m)+'px Barlow'
   const width=j.measureText(text).width+24*m

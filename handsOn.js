@@ -18,6 +18,7 @@ export class HandsOn{
  get locked(){return document.pointerLockElement===this.canvas}
  get data(){return previous()}
  lock(){
+  if(this.r?.hearing){this.unlock();return}
   if(!this.active||this.r.panel||this.ui.touch||this.locked||this.manual)return
   if(!this.canvas.requestPointerLock){this.fallback=true;return}
   try{
@@ -32,6 +33,7 @@ export class HandsOn{
  }
  clear(){
   this.r?.clear()
+  this.pulsePointer=null
   this.contacts.clear();this.pressed.clear();this.stick=null;this.left=null;this.right=null
   this.ui.ui.classList.remove('riposte','mounted','sketch')
   this.display=''
@@ -83,7 +85,9 @@ export class HandsOn{
   if(r.panel)return
   switch(k){
    case 'strike':case 'cut':case 'build':case 'lift':case 'listen':
-    if(!r.switch(k))r.note(r.say('Aún no tienes esa herramienta','You don’t have that tool yet'));break
+    if(!r.switch(k))r.note(r.say('Aún no tienes esa herramienta','You don’t have that tool yet'))
+    else this.lock()
+    break
    case 'use':r.use();break
    case 'heal':heal(r);break
    case 'steal':r.use(true);break
@@ -149,7 +153,7 @@ export class HandsOn{
   if(e.code==='KeyF'){
    if(r.active==='cut')wireTap(r)
    else r.primary()
-  }else if(e.code==='KeyX'||e.code==='KeyZ')r.secondary(true)
+  }else if(e.code==='KeyX'||e.code==='KeyZ'){const free=r.hearing;r.secondary(true);if(free)this.lock()}
   else if(e.code==='KeyP')this.togglePhoto()
   else if(e.code==='F1'){this.ui.pause(true)}
   else if(e.code==='KeyL')this.ui.go('sound')
@@ -189,7 +193,8 @@ export class HandsOn{
   const touch=e.pointerType==='touch'
   let pt={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0,button:e.button,touch,cut:false}
   if(e.button===2){
-   this.right=pt.id;r.secondary(true);return
+   const free=r.hearing
+   this.right=pt.id;r.secondary(true);if(free)this.lock();return
   }
   if(e.button!==0&&e.button!==1)return
   this.contacts.set(pt.id,pt)
@@ -207,6 +212,10 @@ export class HandsOn{
  mouseMove(e){
   if(!this.active||this.r.panel||this.r.asleep)return
   const r=this.r,g=this.g,pt=this.contacts.get(e.pointerId)
+  // Listening uses an absolute point on the visible canvas. Other tools
+  // retain first-person relative aiming. A middle drag can still turn.
+  this.pulsePointer=r.hearing&&!this.locked&&e.pointerType!=='touch'
+   ?{x:(2*e.clientX-g.w)/g.h,y:1-2*e.clientY/g.h}:null
   let dx=this.locked?e.movementX:pt?e.clientX-pt.x:0
   let dy=this.locked?e.movementY:pt?e.clientY-pt.y:0
   if(!Number.isFinite(dx)||!Number.isFinite(dy))return
@@ -252,7 +261,7 @@ export class HandsOn{
  bind(){
   const c=this.canvas,ui=this.ui,g=this.g
   document.addEventListener('pointerlockchange',()=>{
-   if(this.locked){this.fallback=false;this.releasing=false;return}
+   if(this.locked){this.fallback=false;this.releasing=false;if(this.r?.hearing)this.unlock();return}
    const shouldPause=!this.releasing&&this.active&&!this.r?.panel&&!this.ui.touch
    this.releasing=false
    if(shouldPause){this.fallback=true;ui.pause(true)}

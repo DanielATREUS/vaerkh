@@ -42,7 +42,7 @@ export function streetInk(ui){
  const a=r.hot?.a,range=r.riding?10:5.72
  const e=r.detour||r.pin
  let colour=r.active==='build'?r.preview?.ok&&r.preview?.afford?'#aaf4e5':'#e36942':r.active==='cut'?'#9aeff7':a?.angry?'#ff8b68':'#ffedcd'
- if(!g.wire.drawing){
+ if(!g.wire.drawing&&(!r.hearing||ui.town.locked)){
   j.strokeStyle=j.fillStyle=colour
   const spread=range+Math.min(1,r.charge*3.57)*6.13+r.viewKick*74.73
   j.beginPath();j.arc(0,0,r.riding?1.77:1.291,0,TAU);j.fill()
@@ -130,7 +130,7 @@ export function guides(ui){
  ]
  return `<p class="streetProse">${t('Puedes ayudar a Iria, negociar con Orso o perderte por los canales. Un yelmo robado engaña a quienes no vieron el robo.','Help Iria, bargain with Orso or vanish into the canals. A stolen helm fools anyone who missed the theft.')}</p>
  <div class="cityKeys ${ui.touch?'keyTouch':''}">${list.map(([text,k])=>`<div><span>${text}</span>${ui.touch?ico(k):key(k)}</div>`).join('')}</div>
- <p class="streetFoot">${ui.touch?t('Con el hilo, abre Acciones y elige «Oír la sangre». Arrastra de una marca a otra para intercambiar heridas, incluso la muerte. Toca «Trazar un corte» para romper los tensores de Elia.','With the wire, open Actions and choose “Listen to blood”. Drag between two marks to trade wounds, even death. Select “Trace a cut” to break Elia’s locks.'):t('Con el hilo, pulsa 5. Apunta a una marca y arrastra hasta otra para intercambiar heridas, incluso la muerte. Corta una vena para aturdir. Con 2 corta los tensores de Elia.','With the wire, press 5. Aim at one mark and drag to another to trade wounds, even death. Cut a vein to stun. Press 2 to cut Elia’s locks.')}</p>`
+ <p class="streetFoot">${ui.touch?t('Con el hilo, abre Acciones y elige «Oír la sangre». Arrastra de una marca a otra para intercambiar heridas, incluso la muerte. Toca «Trazar un corte» para romper los tensores de Elia.','With the wire, open Actions and choose “Listen to blood”. Drag between two marks to trade wounds, even death. Select “Trace a cut” to break Elia’s locks.'):t('Pulsa 5 para soltar el cursor. Arrastra entre dos marcas para intercambiar heridas, incluso la muerte. Mira con las flechas. Clic derecho para salir. Con 2 corta los tensores de Elia.','Press 5 to free the cursor. Drag between two marks to trade wounds, even death. Turn with the arrow keys. Right click to exit. Press 2 to cut Elia’s locks.')}</p>`
 }
 function panelHead(r){
  const a=r.subject,t=(s,l)=>r.say(s,l)
@@ -270,7 +270,7 @@ function context(r,ui){
  }
  if(r.active==='build'&&!r.riding){name=label(r,plans[r.plan].id)+'  ·  '+plans[r.plan].cost;use='';line=r.ore+' '+label(r,'ore')}
  write('focusName',name);write('useLabel',use);write('zoneHint',line)
- show('nearThing',!!(name||use)&&!r.asleep&&!r.g.wire.drawing)
+ show('nearThing',!!(name||use)&&!r.asleep&&!r.g.wire.drawing&&(!r.hearing||ui.touch||ui.town.locked))
  show('useBtn',!!use)
  show('zoneHint',!!line)
  const e=el('nearThing');if(e&&e.dataset.mood!==colour)e.dataset.mood=colour
@@ -282,7 +282,12 @@ function activeHint(ui,r){
  else if(r.free&&r.time-r.air.release<21&&!r.air.landed)msg=touch?t('Abre Acciones para llamar a Elia.','Open Actions to call Elia.'):t('G    Llamar a Elia    ·    Q    Acciones','G    Call Elia    ·    Q    Actions')
  else if(r.exposed&&!r.free&&r.active!=='build')msg=t('El ojo está abierto. Golpea el rosetón o examínalo.','The eye is open. Hit or examine the rose window.')
  else if(r.active==='build')msg=touch?t('Gira, cambia de pieza y toca el filo.','Turn, cycle and tap the blade.'):t('Rueda  Pieza     R  Girar     Clic  Construir     Der.  Salir','Wheel  Piece     R  Rotate     Click  Build     Right  Exit')
- else if(r.hearing)msg=r.g.wire.knotId!=null?t('Suelta fuera para cancelar','Release away to cancel'):t('Arrastra entre las marcas para intercambiar heridas. Corta una vena para aturdir.','Drag between two marks to swap wounds. Cut a vein to stun.')
+ else if(r.hearing){
+  if(r.g.wire.knotId!=null)msg=t('Suelta fuera para cancelar','Release away to cancel')
+  else if(r.firstThread>0&&r.hooks?.some(h=>h.a.id===0)&&r.hooks.some(h=>h.a.id===1))msg=t('Arrastra de Iria a Orso para pasarle sus heridas.','Drag from Iria to Orso to give him her wounds.')
+  else if(touch)msg=t('Une dos marcas para intercambiar heridas. Dos dedos para mirar.','Join two marks to swap wounds. Look with two fingers.')
+  else msg=t('Une dos marcas para intercambiar heridas. Corta una vena para aturdir.   ·   Clic der.  Salir','Join two marks to swap wounds. Cut a vein to stun.   ·   Right click  Exit')
+ }
  else if(r.active==='cut')msg=touch?t('Traza el corte. Dos dedos para mirar.','Draw a cut. Two fingers to look.'):t('Arrastra para cortar    ·    5  Oír la sangre    ·    Clic der.  Salir','Drag to cut    ·    5  Listen to blood    ·    Right click  Exit')
  else if(r.active==='lift')msg=t('Pulsa para arrancar. Repite para lanzar.','Press to pull. Press again to throw.')
  else if(r.crouch)msg=t('Agachado    ·    Roba sin testigos','Crouched    ·    Steal unseen')

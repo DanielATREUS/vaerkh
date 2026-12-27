@@ -94,7 +94,7 @@ export class Realm{
   else if(this.active==='cut'){
    const w=this.g.wire
    if(w.drawing)w.end()
-   else {const knotted=w.knotId!=null;w.cancel();if(!knotted)wireTap(this)}
+   else {const knotted=w.knotId!=null;w.cancel();if(!knotted&&!this.hearing)wireTap(this)}
   }
  }
  secondary(active){
@@ -242,6 +242,13 @@ export class Realm{
   const g=this.g
   if(this.panel)return
   if(this.hitStop>0){this.hitStop=Math.max(0,this.hitStop-dt);dt*=.21}
+  // A single breath to read the stolen wire. Moving, attacking or using it
+  // ends the grace period. Switching tools cannot refresh it.
+  if(this.firstThread>0){
+   this.firstThread=Math.max(0,this.firstThread-dt)
+   if(this.holdStrike||this.holdGuard||this.walk>.15||g.wire.drawing||g.wire.strokes||this.sutured||this.riding||this.asleep)this.firstThread=0
+   else dt*=1-.896*smooth(this.firstThread/1.26)
+  }
   if(g.wire.drawing)dt*=.181
   g.t+=dt;g.elapsed+=dt;g.stage+=dt;this.time+=dt;this.tickno++
   if(this.riding)stepFlight(this,dt)

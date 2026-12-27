@@ -159,6 +159,19 @@ export function listenCut(r,path,hits){
  g.fx.burst(at,vein,31,1.22);g.fx.burst(at,gold,14,.62);g.sfx.play('cable',.696,.741)
  r.seams++;r.changed()
 }
+// A distant pulse must not sit inside a nearer person's head or chest.
+// Use the pose drawn in this frame, including a lost plate or a fall.
+function clearPulse(r,owner,at){
+ const origin=r.g.view.camera.position,delta=at.clone().sub(origin)
+ const depth=delta.length()-.13,ray=new T.Ray(origin,delta.normalize()),nearest=V()
+ for(const a of r.actors){
+  if(a===owner||a.hidden||sq(a,origin)>(depth+1.6)**2)continue
+  for(const cap of a.hit)if(cap.id<=1&&
+   ray.distanceSqToSegment(cap.p,cap.q,nearest)<cap.r*cap.r&&
+   nearest.distanceToSquared(origin)<depth*depth)return false
+ }
+ return true
+}
 export function drawPulse(r){
  const g=r.g,fx=g.fx,t=r.time,cam=g.view.camera
  const eye=cam.position,sense=r.panel||r.riding?0:(r.sense||0)
@@ -196,7 +209,7 @@ export function drawPulse(r){
    const at=curve[0].clone()
    if(a.dead)at.y+=.286
    const pt=at.clone().project(cam)
-   if(pt.z>.01&&pt.z<1&&Math.abs(pt.x)<.971&&Math.abs(pt.y)<.882&&visible(r,at)){
+   if(pt.z>.01&&pt.z<1&&Math.abs(pt.x)<.971&&Math.abs(pt.y)<.882&&visible(r,at)&&clearPulse(r,a,at)){
     r.hooks.push({x:pt.x*g.asp,y:pt.y,a,at,curve:curve.map(x=>x.clone()),id:h.houseId})
    }
   }
