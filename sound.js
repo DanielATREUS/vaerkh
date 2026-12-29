@@ -1,5 +1,8 @@
 // Ambience, score and effects are original stereo Sound recordings. No oscillator or network access.
 // Spoken dialogue is a separate bus. Offsets refer to local, gapless stereo stems.
+// The pulse carries a voice even when its owner is hostile or across the street.
+// Sound and captions must use the same test.
+export const heardByWire=cue=>cue==='vow'||cue==='recognise'||cue==='residence'
 export const voices={
  faint:["iria",0,2.91,1.22],
  needle:["iria",2.91,10.185,1.22],
@@ -220,7 +223,7 @@ export class Soundstage{
   const u=this.line
   if(!u||this.pause||this.capture)return
   const a=u.who,close=r.panel==='talk'||r.panel==='lift'
-  const byWire=u.name==='vow'||u.name==='recognise'
+  const byWire=heardByWire(u.name)
   if(a.dead||r.riding||r.asleep||(!close&&((!byWire&&a.angry)||r.attackTime>.11||Math.hypot(a.x-r.x,a.z-r.z)>(byWire?19.05:8.05)))){
    this.hush();r.whisperTime=0;return
   }

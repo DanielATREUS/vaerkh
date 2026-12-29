@@ -9,7 +9,7 @@ export const testimony={
  stopped:['La primera vez se me paró el corazón. Ahora oigo el suyo. ¿Lo remendamos o le arrancamos la coraza?',
           'The first time, my heart stopped. Now I can hear his. Do we stitch him up or tear off his breastplate?'],
  pulseLeft:['La primera vez se me paró el corazón. Ahora oigo el suyo.','The first time, my heart stopped. Now I can hear his.'],
- residence:['Esa casa era de ella. ¿Por qué la oigo dentro de mí?','That was her house. Why can I hear it inside me?'],
+ residence:['Esa casa era de ella. ¿Por qué la oigo dentro de mí?','That was her house. Why can I hear it inside me?',3.91],
  run:['Ya está. Corre. Que no te vea la cara.','Done. Run. Don’t let him see your face.',3.96],
  vow:['Me has dado tu sangre. No volveré a cobrar la suya.','You gave me your blood. I’ll never collect hers again.',4.08],
  recognise:['Conozco ese ruido. Llevas mi coraza.','I know that sound. You’re wearing my breastplate.',3.75]
@@ -24,8 +24,10 @@ export function remembers(r,e){
  if(e.witnesses?.length&&e.charge&&r.wanted[1]===e.charge){
   const x=r.deeds.secondFall
   // Only bystanders free of earlier claims come to hear the collector.
-  // Their own injuries, a fresh crime or the end of his stun breaks the stay.
+  // The opening memory lets the recovered collector also hear Iria.
+  // New violence, leaving her side or drawing a weapon ends his stay.
   x.watch=e.witnesses;x.charge=e.charge;x.hearing=true
+  if(r.pillar?.prelude)x.replyBy=r.time+20
   for(const id of x.watch){
    const guard=r.actors[id]
    if(!guard.grudge&&!guard.dead)standDown(guard)
@@ -39,7 +41,9 @@ function standDown(a){
 }
 export function hearingWitness(r,a){
  const x=r.deeds.secondFall
- return x?.hearing&&a.faction===1&&!a.grudge&&x.watch.includes(a.id)&&r.wanted[1]===x.charge
+ if(!x?.hearing||r.wanted[1]!==x.charge)return false
+ if(a.id===1)return !!x.replyBy&&r.time<x.replyBy
+ return a.faction===1&&!a.grudge&&x.watch.includes(a.id)
 }
 function pardon(r,x){
  if(!x.watch||x.lapsed||r.wanted[1]!==x.charge||x.crimes!=null&&x.crimes!==r.crimes)return
@@ -125,13 +129,17 @@ export function secondStep(r){
  if(x.watch&&!x.outcome){
   if(x.crimes==null)x.crimes=r.crimes
   if(x.crimes!==r.crimes||x.charge!==r.wanted[1])x.lapsed=true
-  if(x.lapsed||!o.stun||r.time-x.at>7.5||!caseOpen(r)||r.asleep||sq(r,i)>90)x.hearing=false
+  if(x.replyBy&&(r.active!=='lift'||r.held||r.gripped||r.crouch||r.riding||i.angry||sq(r,i)>14.44))x.replyBy=0
+  const over=x.replyBy?r.time>=x.replyBy:!o.stun||r.time-x.at>7.5
+  if(x.lapsed||over||!caseOpen(r)||r.asleep||sq(r,i)>90)x.hearing=false
  }
  if(r.asleep||r.riding||o.dead||r.suspended||r.take)return
  const quiet=r.whisperTime<=r.time&&r.bannerTime<=r.time&&r.attackTime<.11
  if(!x.outcome){
   if(!x.heard&&quiet&&r.time-x.at>2.31&&r.time-x.at<8.13&&caseOpen(r)&&sq(r,i)<58&&!i.angry&&!i.stun){
    x.heard=true;r.g.sfx.phrase('remember');voice(r,i,'twice')
+  }else if(x.hearing&&x.replyBy&&!x.confessed&&!o.stun&&quiet&&r.time-x.at>7.61&&r.time<x.replyBy-4){
+   x.confessed=true;voice(r,o,'residence')
   }
  }else if(x.outcome==='blood'){
   if(quiet&&x.reply&&r.time-x.done>=1.241&&sq(r,o)<324&&!o.angry){

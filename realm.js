@@ -1,6 +1,7 @@
 // The borough is the primary playable world. Positions are metres. Forward is -Z.
 // Sight, locomotion, building support, world damage and line of sight share the same records.
 import {T,V,P,PI,TAU,Y,Z,Q,M,place,vec,quat,rot,aim,clamp,smooth,mix,ease,polar,tint,random,damp} from './forge.js'
+import {heardByWire} from './sound.js'
 import {makeAbbey,FIXED,FALL,SEEK,HOME,GONE} from './ruin.js'
 import {BORDER,quarter,outerCity,streetY,district,canal,boroughModels} from './borough.js'
 import {gold,cyan,white,red,fire,steam} from './effects.js'
@@ -19,7 +20,7 @@ import {wings,breakSeal,takeOff,ground,rideCamera,stepFlight,poseDragon,rider} f
 import {selectedCity,previous,saveCity,restoreCity} from './ledger.js'
 import {report} from './goods.js'
 import {stepPillar,readSteel} from './pillar.js'
-import {secondStep,showPromise} from './secondfall.js'
+import {caseOpen,secondStep,showPromise} from './secondfall.js'
 import {clockStep,rewind,commitThrow} from './rewind.js'
 import {clockMoulds,drawEscapement} from './escapement.js'
 import {distant} from './far.js'
@@ -71,7 +72,18 @@ export class Realm{
  }
  open(menu,a){if(menu)this.take=null;openPanel(this,menu,a)}
  choices(){return actions(this)}
- use(steal=false){this.take=null;interact(this,steal)}
+ use(steal=false){
+  this.take=null
+  const e=this.after
+  // In the opening memory the offer cannot be accepted while Orso is
+  // airborne. Hold one tap until he lands, then check sight and intent.
+  if(!steal&&!this.crouch&&this.pillar?.prelude&&e?.joined&&e.was===0&&e.id===1&&
+     this.time-e.at<.85&&this.actors[1].iron&&this.active==='lift'&&!this.gripped&&
+     (!this.hover||this.hover.item===this.actors[0])){
+   e.ask=true;return
+  }
+  interact(this,steal)
+ }
  crime(n){
   let a=this.actors.find(x=>x.faction===n.faction&&!x.dead&&!x.friend&&sq(x,n.p)<54)
   if(a)report(this,a,1,true)
@@ -84,7 +96,7 @@ export class Realm{
   if(this.log.length>48)this.log.length=48
  }
  voiceLine(a,es,en,duration=3.711,cue=''){
-  this.wireVoice=cue==='vow'||cue==='recognise'
+  this.wireVoice=heardByWire(cue)
   this.whisperer=a;this.whisper=this.say(es,en);this.whisperTime=this.time+duration
   if(cue)this.g.sfx.speak(cue,a)
  }
@@ -115,9 +127,11 @@ export class Realm{
  }
  lookBy(x,y){
   if(this.suspended&&(x||y))this.suspended.steer=true
+  if(this.after&&(x||y)){this.after.pan=null;this.after.ask=false}
   this.yaw+=x;this.pitch=clamp(this.pitch-y,-1.342,1.311)
  }
  clear(){
+  if(this.after)this.after.ask=false
   this.keys.clear();this.touchWalk.x=0;this.touchWalk.y=0;this.tapDirection=null;this.dodge=null
   this.holdStrike=false;this.charge=0;this.holdGuard=false;this.guardTime=0;this.breathing=false;this.g.wire.cancel()
  }
@@ -285,6 +299,15 @@ export class Realm{
   g.fx.step(dt);g.wire.tick(dt);this.world.step(dt)
   stepCombat(this,dt);stepPeople(this,dt);stepCivic(this,dt);pulseStep(this,dt)
   if(this.deeds.secondFall)secondStep(this)
+  if(this.after?.ask){
+   const i=this.actors[0],o=this.actors[1]
+   if(this.time-this.after.at>.91||this.crouch||this.active!=='lift'||this.gripped||this.held||this.walk>.15)this.after.ask=false
+   else if(!o.iron&&!i.stun){
+    this.after.ask=false
+    if(caseOpen(this)&&!i.injured&&!i.angry&&focus(this)?.item===i)
+     interact(this)
+   }
+  }
   if(!this.pillar&&this.tickno%573===0&&!this.asleep&&!this.mend.length&&(!this.lastMark||this.unsaved||Math.hypot(this.lastMark[0]-this.x,this.lastMark[2]-this.z)>2.17))this.save()
   if(this.tickno%4===0){
    this.hover=focus(this)

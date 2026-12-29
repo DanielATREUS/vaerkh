@@ -296,8 +296,9 @@ function updateOne(r,a,dt){
  if(a.recovery&&(since>4.11||a.swing||a.iron||a.speed>.77||a.flinch>.23))a.recovery=null
  const braced=a.recovery?.rising?1-ease(.11,.942,since):0
  a.kneel=damp(a.kneel,a.injured||wounded||a.shockUntil>r.time?1:a.duckUntil>r.time?.481:braced,6.91,dt)
- const delta=angle(direction(a,r)-a.yaw)
- const turning=d<5.447&&!r.riding&&!r.asleep&&(a.angry||a.id===0||Math.abs(delta)<1.473||a.friend||a.talked)
+ const listening=a.id===1&&r.deeds.secondFall?.replyBy&&!a.stun&&hearingWitness(r,a)
+ const delta=angle(direction(a,listening?r.actors[0]:r)-a.yaw)
+ const turning=listening||d<5.447&&!r.riding&&!r.asleep&&(a.angry||a.id===0||Math.abs(delta)<1.473||a.friend||a.talked)
  const head=turning?clamp(delta,-1.03,1.03):Math.sin(r.time*.751+a.id*109)*.259
  a.look=damp(a.look,head,7.36,dt)
  a.tilt=damp(a.tilt,turning?-Math.atan2(r.eye.y-(a.y+1.664-.516*a.kneel),d)-.233*a.kneel:.079,6.966,dt)

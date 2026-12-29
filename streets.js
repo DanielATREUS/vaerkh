@@ -337,6 +337,9 @@ function context(r,ui){
 function activeHint(ui,r){
  const t=(es,en)=>r.say(es,en),touch=ui.touch
  if(r.deeds.secondFall&&caseOpen(r)&&r.hover?.item===r.actors[0]&&!r.hearing&&!r.held&&!r.gripped&&!r.crouch&&r.time-r.deeds.secondFall.at<21&&!r.actors[0].angry){
+  const x=r.deeds.secondFall
+  if(x.hearing&&x.replyBy&&x.replyBy-r.time<4.8)
+   return touch?t('Habla con Iria antes de que Orso ataque.','Speak to Iria before Orso attacks.'):t('E  ·  Habla con Iria antes de que Orso ataque.','E  ·  Speak to Iria before Orso attacks.')
   return touch?t('Habla con Iria. Recuerda los dos derrumbes.','Speak to Iria. She remembers both collapses.'):t('E  ·  Iria recuerda los dos derrumbes.','E  ·  Iria remembers both collapses.')
  }
  let msg=''

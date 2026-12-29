@@ -71,12 +71,21 @@ export function rewind(r){
  r.changed()
  return true
 }
+const panTime=.43
+function framePair(r,p){
+ const k=r.g.reduced?1:smooth(p.time/panTime)
+ r.yaw=mix(p.from[0],p.to[0],k);r.pitch=mix(p.from[1],p.to[1],k)
+}
 export function commitThrow(r){
  const moment=r.suspended
  if(!moment||r.back)return
  const changed=(r.sutured||0)>moment.start
  r.suspended=null;r.third=moment.priorThird
  r.after={id:moment.id,house:moment.house,was:moment.before,witnesses:moment.witnesses,charge:Math.min(2,r.wanted[1]),joined:changed,until:r.time+6.11,at:r.time}
+ // Fast keys can join the two marks before the camera reaches them.
+ // Ease through the rest of the same pan without changing the impulse.
+ if(changed&&moment.to&&!moment.steer&&!r.third&&!r.g.reduced&&moment.time<panTime)
+  r.after.pan={from:moment.from,to:moment.to,time:moment.time}
  r.record('Rebobinaste el lanzamiento de '+r.actors[moment.id].name+'.','You rewound the throw of '+r.actors[moment.id].name+'.')
  r.g.wire.cancel();r.switch('lift')
  if(!changed)r.firstThread=0
@@ -109,10 +118,7 @@ export function clockStep(r,dt){
    p.next=p.time+Math.max(.458,1.27-p.time*.081)
    g.sfx.play('heartbeat',.798,.89+p.time*.027)
   }
-  if(p.to&&!p.steer&&p.time<.528){
-   const k=g.reduced?1:smooth(p.time/.43)
-   r.yaw=mix(p.from[0],p.to[0],k);r.pitch=mix(p.from[1],p.to[1],k)
-  }
+  if(p.to&&!p.steer&&p.time<.528)framePair(r,p)
   const x=Number(r.keys.has('ArrowRight'))-Number(r.keys.has('ArrowLeft'))
   const y=Number(r.keys.has('ArrowDown'))-Number(r.keys.has('ArrowUp'))
   if(x||y)r.lookBy(x*dt*1.23,y*dt)
@@ -126,6 +132,10 @@ export function clockStep(r,dt){
  }
  const e=r.after
  if(e){
+  if(e.pan){
+   e.pan.time+=dt;framePair(r,e.pan)
+   if(e.pan.time>=panTime)e.pan=null
+  }
   if(r.time>e.until)r.after=null
   else if(e.changed&&!e.told&&r.time-e.at>1.17){
    e.told=true
