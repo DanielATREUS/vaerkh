@@ -32,6 +32,60 @@ The Last Pillar puts the collector in front of the last column of Iria’s house
 
 The street fight exposed two problems. A sword could connect after the player stepped away, and a collapse looked like a scatter of unrelated stones. We now sweep the moving attack against posed bodies and obstacles, let floors pivot as a group and keep track of the pieces when they land. If you rebuild, follow a single stone from the rubble back into the wall. Up close, the characters blink, follow a gaze, and move their jaws to the recorded Spanish dialogue.
 
+## Contrapulso · Rewind
+
+### Encargo de diseño
+
+Haz que el mismo derrumbe pueda contar dos historias. Orso viene a llevarse el corazón de Iria. Si el jugador arroja a Orso contra el último pilar, que sea ella quien se desplome. Devuelve cada piedra a su sitio, detén la ciudad y deja que las dos personas cambien de corazón. Al repetir el golpe, conserva su trayectoria. Iria tiene que recordar ambas caídas. Que el jugador pueda dar su sangre, robar la coraza que acaba de abollar o largarse.
+
+### Implementation brief in English
+
+Let players rewind any eligible magnetic throw for eight seconds. Restore the release state, random streams, independent witnesses, ownership, combat, supports and ongoing debris. During the freeze, run the actual blood-wire gesture against visible people. Use the same input path for a two-tap link. Let the body resume its original flight. The second impact should emerge from the changed ownership. Preserve older charges. Keep reduced motion, portrait layouts and previously saved lives playable.
+
+### Make the consequences visible
+
+Give Iria a surgical aperture connected to the heart in her house. Set the brass index from the current house address. Give the shutter eight overlapping leaves that follow the heartbeat and go dark if the house breaks. Leave it steady under reduced motion. Give Iria a second audible and visible beat after the reversal. Move the neck cables behind the jaw so they clear speech. Give her a moment to look away before she asks the player to choose.
+
+Let either outcome carry into a full life only after the player selects an empty save slot. Keep previous lives intact, even if an old record is unreadable or a different tab occupied the slot in the meantime. Compare both falls from one fixed camera at the same simulation steps. Report the actual launch velocity and number of structural components that lost support.
+
+### From the game to an interactive film
+
+The paused title encounter is an entry into the simulation. The web film is a separate recording made with the in-engine camera. The two cuts share the first 660 frames at 30 fps. Their last frames show different choices in the same scene. At that branch the viewer can spend blood or take a breastplate, then revisit the choice. Spoken lines use the same fictional cast as the game. The score follows the reversal and the consequences of the choice.
+
+### Sound · Iria remembers
+
+One continuous quiet speech in Castilian Spanish. She is addressing the same person one step away. Stay on her single, unwavering voice as in the reference through every pause. She is trying to understand what she witnessed. She confides breathlessly, resolute even in pain, and asks one very practical question with grim irony. It's the same intimate address all the way through, quiet but voiced, clear final syllables, precise consonants, natural and understated, short thoughtful pauses. Clean and very dry close studio speech, consistent mic distance, silence before and after each thought.
+
+19.9 s
+
+- `0.33–4.16 s` [Iria, quietly shaken] He oído caer mi casa... [very softly] dos veces.
+- `5.09–11.09 s` [Iria, in the same hushed voice] La primera vez se me paró el corazón. [brief breath] Ahora oigo el suyo.
+- `11.58–15.13 s` [Iria, grimly] ¿Lo remendamos o le arrancamos la coraza?
+- `16.05–19.37 s` [Iria, with quiet urgency] Ya está. Corre. Que no te vea la cara.
+
+### Sound · Orso takes a vow
+
+One continuous quiet speech entirely in Castilian Spanish. He addresses the same bystander throughout. One single voice, the exact same timbre, register and projection as the reference from the very first syllable to the end even across pauses. He confesses a secret in a weary undertone, then makes a promise with his usual unhurried authority. As recognition dawns he becomes quietly menacing. Understated and matter of fact, a controlled breath. Same clean and completely dry close studio microphone throughout, brief silences between thoughts.
+
+17.5 s
+
+- `0.39–5.64 s` [Orso, quietly incredulous] Esa casa era de ella. [pause] ¿Por qué la oigo dentro de mí?
+- `6.62–11.95 s` [Orso, a quiet promise] Me has dado tu sangre. No volveré a cobrar la suya.
+- `13.12–16.95 s` [Orso, with a quiet threat] Conozco ese ruido. Llevas mi coraza.
+
+### Sound · instrumental score
+
+Original instrumental score for a rain-soaked gothic game about a surgeon whose clockwork heart survives its own death. 66 BPM, crooked three-note descending figure in D minor. Authentic live chamber orchestra with an unsettling industrial pulse, richly textured real low strings, dark brass breath and a single resonant bowed bronze. Ominous weight with space and human timing. Full natural stereo orchestral recording, cello on the right, low strings on the left, cavernous real stone reflections, clear transients, controlled dynamics and wide dark soundstage. Brooding quiet tension, sudden physical violence then intimate sorrow. No speech, singing, choir or voices. Standalone musical underscore, no scene sounds.
+
+39.2 s
+
+- `0–4.2 s` Cut straight into a muscular dissonant bowed cello phrase, a syncopated low brass answer and one enormous muted bass drum hit at 1.8 seconds. Three-note motif.
+- `4.2–8.6 s` Drop away to a reverse-like swell of bowed bronze and an exposed, fragile harmonic. Ratchet-like col legno on the lower strings builds toward the same accent.
+- `8.6–11.1 s` The opening hit repeats with trombones grinding a semitone down, then receding quickly.
+- `11.1–22 s` Space for conversation. Very quiet, sparse and mournful solo bowed cello restates those three falling notes, unresolved, against barely breathing dissonant bass pedals.
+- `22–29 s` First short ending. A warm, hesitant viola answer with soft deep brass and a gentle minor chord resolving to open fifths. Tail slips into stillness by 28.7.
+- `29–39.2 s` Alternate violent ending of the same motif. Stabbing low strings in a galloping ostinato and great iron drum. Rises in menace with one sharp sforzando at 35 seconds then a final orchestral stab, let it ring to silence.
+
 ## Image prompts
 
 Concept art guided a sculpt made in code. The running game uses five generated surface maps on original 3D geometry. The concept painting is outside the build. The dragon’s rig, silhouette, jaw, teeth, horns and wing sockets all come from the models in the source.

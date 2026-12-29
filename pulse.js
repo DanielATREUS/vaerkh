@@ -5,6 +5,7 @@ import {T,V,PI,TAU,clamp,smooth,mix,ease,damp} from './forge.js'
 import {gold,cyan,white,red,fire} from './effects.js'
 import {sq} from './sight.js'
 import {report} from './goods.js'
+import {mindImpact} from './rewind.js'
 import {attach,drawJoin,linkPrompt} from './sutures.js'
 const vein=[2.28,.042,.012],artery=[1.739,.087,.039],pearl=[2.13,.37,.11],frozen=[.133,1.02,1.307]
 const spans=30
@@ -58,6 +59,7 @@ export function breakKnot(r,n){
   r.g.fx.burst(at,fire,31,.841)
   r.g.sfx.play('chain',.792,.66)
  }
+ mindImpact(r,a,h)
  r.sundered=(r.sundered||0)+1
  r.record('Se paró el segundo corazón de '+a.name+' en la casa '+(h.houseId+1)+'.',a.name+' lost the second heart in house '+(h.houseId+1)+'.')
  if(sq(a,r)<381||sq(h,r)<68)r.note(r.say('Se paró el segundo corazón de '+a.name,a.name+'’s second heart stopped'),3.41)
@@ -125,9 +127,14 @@ function crossing(a,b,c,d,slop){
 }
 export function listenCut(r,path,hits){
  hits.length=0
+ if(r.suspended&&(r.back||r.g.wire.knotId==null)){
+  r.suspended.attempt=r.suspended.time+.92
+  return false
+ }
  if(r.g.wire.knotId!=null){
   const pair=linkPrompt(r)
   if(!pair.start||!pair.finish||!visible(r,pair.start.at)||!visible(r,pair.finish.at)||!attach(r,pair.start,pair.finish)){
+   if(r.suspended)r.suspended.attempt=r.suspended.time+.92
    r.note(r.say('Une dos pulsos visibles. Al menos uno debe latir.','Join two visible pulses. At least one must be alive.'),2.564)
    return false
   }
@@ -234,7 +241,7 @@ export function drawPulse(r){
   const bright=r.hover?.item===a||r.bond===a.id||r.pin?.tracking===a.id
   const colour=a.dead?frozen:bright?artery:vein
   const energy=Math.max(sense,filigree)*(bright?1.24:1)*(.592+clamp(1-sq(r,a)/577)*.584)
-  const clock=(t*.522+a.id*.329)%1
+  const clock=((t+(r.suspended?.time||0)*.647)*.522+a.id*.329)%1
   const normal=V(n.p.z-a.z,0,a.x-n.p.x).normalize()
   let prior
   for(let i=1;i<curve.length;i++){

@@ -4,6 +4,7 @@
 import {V,PI,TAU,clamp,smooth,mix,ease,random,damp} from './forge.js'
 import {dist,sq,direction,angle,faces,line,sees} from './sight.js'
 import {stepIron} from './lodestone.js'
+import {hearingWitness} from './secondfall.js'
 import {stepFall} from './ragdoll.js'
 import {footwork,playerBody,pathName,edgeSegment,sweep,recoverFooting,clash} from './fencing.js'
 import {actorPose} from './actors.js'
@@ -300,8 +301,9 @@ function updateOne(r,a,dt){
  const head=turning?clamp(delta,-1.03,1.03):Math.sin(r.time*.751+a.id*109)*.259
  a.look=damp(a.look,head,7.36,dt)
  a.tilt=damp(a.tilt,turning?-Math.atan2(r.eye.y-(a.y+1.664-.516*a.kneel),d)-.233*a.kneel:.079,6.966,dt)
- if(a.stun>0){
+ if(a.stun>0||hearingWitness(r,a)){
   a.guard=0;a.threat=false;a.speed=damp(a.speed,0,18,dt);a.swing=null
+  if(!a.stun&&turning)a.yaw+=delta*Math.min(1,dt*1.73)
   return
  }
  if(!a.nextDecision||a.nextDecision<=r.time){

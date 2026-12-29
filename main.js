@@ -15,11 +15,17 @@ function failed(error){
  if(stopped)return
  stopped=true
  console.error(error)
- const es=document.documentElement.lang==='es'||navigator.language.toLowerCase().startsWith('es')
+ const lang=new URLSearchParams(location.search).get('lang')
+ const es=lang==='es'||lang!=='en'&&(document.documentElement.lang==='es'||navigator.language.toLowerCase().startsWith('es'))
  const explanation=es?'No se ha podido iniciar la escena 3D. Prueba en un navegador con WebGL 2 y aceleración gráfica.':'The scene could not start. Try a browser with WebGL 2 and hardware acceleration.'
  startup.hidden=false;startup.innerHTML='<strong>✧</strong><p>'+explanation+'</p><button>'+(es?'Reintentar':'Try again')+'</button>'
  if(location.protocol!=='file:'&&document.querySelector('meta[name=vaerkh-studio]')){
-  const link=document.createElement('a');link.href='./making-of/?lang='+(es?'es':'en');link.className='alternate';link.textContent=es?'Ver el tráiler y el código':'Watch the trailer and view the source';startup.appendChild(link)
+  const alternate=(path,text)=>{
+   const link=document.createElement('a')
+   link.href='./'+path+'/?lang='+(es?'es':'en');link.className='alternate';link.textContent=text;startup.appendChild(link)
+  }
+  alternate('pulse',es?'Elegir el final de Contrapulso en vídeo':'Choose the ending of Rewind on film')
+  alternate('making-of',es?'Ver el tráiler y el código':'Watch the trailer and view the source')
  }
  startup.querySelector('button').onclick=()=>location.reload()
 }

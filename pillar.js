@@ -22,7 +22,10 @@ export function lastPillar(r,tool){
  Object.assign(r,lot(5.3,12.41))
  r.home=[r.x,0,r.z]
  const narrow=Math.max(0,Math.min(1,(1.02-r.g.asp)*2.17))
- Object.assign(iria,lot(5.861-.381*narrow,9.429-.119*narrow),{station:true,alarm:0,danger:null})
+ // The safe side of the street is the same on every device. Narrow
+ // screens tuck her closer to the player, never inside the collapse alarm.
+ const cover=tool==='lift'?lot(5.84-.457*narrow,9.55+.257*narrow):lot(5.861-.381*narrow,9.429-.119*narrow)
+ Object.assign(iria,cover,{station:true,alarm:0,danger:null})
  Object.assign(nes,lot(9.498,9.309),{alarm:0,danger:null})
  const from=V(r.x,0,r.z),at=post.origin.clone().setY(0)
  const p=from.clone().lerp(at,(tool==='strike'?3.316:4.16)/at.distanceTo(from))
@@ -83,6 +86,10 @@ export function pillarHint(r,touch){
   return t('Apunta al rombo del pilar hasta que se cierre.','Aim at the diamond on the pillar until it closes.')
  if(r.gripped===a&&!r.deeds.thrown)return touch?t('Toca otra vez para lanzar a Orso contra el pilar.','Tap again to hurl Orso into the pillar.'):t('Clic para lanzar a Orso contra el pilar. Botón derecho para soltarlo.','Click to hurl Orso into the pillar. Right click to let go.')
  if(!r.gripped&&!r.held&&!r.g.wire.drawing){
+  const last=r.deeds.secondFall
+  if(last?.outcome&&r.time-last.done>5.72&&r.time-last.done<18.7&&!a.swing&&!r.reversal&&!r.holdStrike&&!(r.attackTime>0)&&!(r.danger>0)){
+   return touch?t('Pausa  ·  Conservar esta vida para seguir en la ciudad.','Pause  ·  Keep this life to continue in the city.'):t('K  ·  Conservar esta vida y seguir en la ciudad.','K  ·  Keep this life and continue in the city.')
+  }
   if(h.down&&!h.mending&&r.time-h.down>1.91&&r.time-h.down<14.1&&r.ore>=5&&r.world.sites[1].top.state&&
     (r.x-r.world.sites[1].x)**2+(r.z-r.world.sites[1].z)**2<196&&!a.swing){
    return touch?t('Abre Acciones y elige «Reconstruir casa 2» para recuperar el corazón.','Open Actions and choose “Restore house 2” to bring the heart back.'):t('Q  ·  Reconstruir casa 2 devuelve el corazón a su dueño.','Q  ·  Restore house 2 to bring its owner’s heart back.')

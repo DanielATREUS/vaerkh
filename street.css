@@ -374,3 +374,96 @@ a.studio:hover,#startup a.alternate:hover{color:white;text-decoration:underline;
 @media(min-aspect-ratio:96/100) and (max-aspect-ratio:105/100){
  .title .nameplate{width:min(44vw,46vh)}
 }
+
+/* The escapement is present only for the eight seconds after a throw. */
+#beatDial{position:absolute;z-index:6;left:var(--gap);top:13.6vh;pointer-events:none;color:#f8deb4}
+#clockKey{pointer-events:auto;align-items:center;text-align:left;gap:max(8px,.72rem);min-height:48px;min-width:9rem;padding:.54rem .79rem .54rem .49rem;color:inherit;background:linear-gradient(99deg,#070e13fa,#0a1018c9);box-shadow:0 6px 21px #0006,inset 0 0 0 1px #e4c29157,inset 0 0 23px #070d1499;touch-action:manipulation}
+#clockKey svg{width:max(33px,2.52rem);height:max(33px,2.52rem);flex-shrink:0;filter:drop-shadow(0 0 4px #f7a94b4a)}
+#clockKey span{display:grid;gap:.22rem}
+#clockKey b{font:600 max(14px,1rem)/1.07 var(--font);text-transform:uppercase;letter-spacing:.105em;white-space:pre}
+#clockKey small{font:500 max(13px,.904rem)/1.05 var(--font);text-transform:none;color:#e5dfd1;letter-spacing:.025em;white-space:nowrap}
+#clockKey kbd{font-size:max(15px,1rem);width:max(24px,1.66rem);height:max(26px,1.8rem);margin-inline-start:.35rem}
+#beatDial.bid{color:#b4e9ec}
+#beatDial.bid button{box-shadow:0 5px 25px #0006,inset 0 0 0 1px #aee1e676,inset 0 0 26px #0e333f51}
+#beatDial.low{color:#ffb187}
+.timeFold :is(.folio,.thumb,.analog,.touchNear,.inHand,.mobileExtra,.where,.whisper,.great),.timeFold .mobileTop button:not([data-do=pause]),.touch #clockKey kbd,#beatDial.reading kbd{display:none!important}
+.timeFold .cityHint,.timeRunning .cityHint{font-size:max(15px,1.08rem);letter-spacing:.035em;text-shadow:0 2px 6px black,0 1px 5px #000b}
+.timeFold .cityHint{bottom:11vh;max-width:84vw}
+.timeFold.sketch .cityHint{visibility:hidden}
+#beatDial.reading{left:50%;top:auto;bottom:10vh;transform:translateX(-50%);pointer-events:none}
+#beatDial.reading button{pointer-events:none}
+@media (max-aspect-ratio:1/1){
+ #beatDial,#beatDial.reading{left:50%;top:auto;bottom:5vh;transform:translateX(-50%)}
+ #clockKey{min-height:50px;padding:7px 12px;min-width:160px}
+ .touch .timeRunning #beatDial{top:max(25.2vh,calc(18.3vh + 47px));bottom:auto}
+ .touch .timeFold .cityHint,.touch .timeRunning .cityHint{top:18.3vh;bottom:auto;width:90vw;max-width:94vw;white-space:normal}
+ .timeFold .cityHint,.timeRunning .cityHint{top:20vh;bottom:auto;max-width:92vw}
+}
+@media (min-aspect-ratio:1/1) and (max-height:530px){
+ #beatDial{left:3vw;top:17vh}
+ #beatDial button{padding:5px 8px;gap:6px;min-height:42px}
+ #clockKey svg{width:29px;height:29px}
+ #clockKey b{font-size:13px}
+ #clockKey small{font-size:12px}
+ .timeFold .cityHint,.timeRunning .cityHint{font-size:14px;bottom:5vh;top:auto}
+}
+
+
+/* The threshold is part of the world. The silhouette stays uncovered and
+   the same frozen cast is released on the very next frame. */
+.title .quick{padding:0 1.1em;gap:.45em;flex-shrink:0}
+.title .quick button{gap:.62em;font:inherit;letter-spacing:inherit;min-height:inherit;color:#e2c59d;padding:.53em .777em}
+.title .quick button:first-child{color:#ffe6c1}
+.title .quick button:hover,.title .quick button:focus-visible{color:#fff7e6;text-shadow:0 0 11px #ffcd93ad}
+.title .quick .escapement{color:#edc693;width:1.55em;height:1.55em}
+.heldMoment{position:absolute;inset:0;isolation:isolate;overflow:hidden;background:linear-gradient(90deg,rgba(3,8,12,.981),rgba(4,8,13,.893) 21%,rgba(5,9,13,.574) 38%,transparent 61%),linear-gradient(0deg,#06090eb5,transparent 17%,transparent 85%,#06090e99);text-shadow:0 3px 7px #04070acc}
+.heldMoment .momentTop,.heldMoment .momentFoot{display:flex;position:absolute;left:var(--gap);right:var(--gap);align-items:center;justify-content:space-between}
+.momentTop{top:max(4vh,env(safe-area-inset-top))}
+.momentTop>div{display:flex;gap:.52rem}
+.heldMoment .nameplate{width:min(17vw,24vh,186px)}
+.heldMoment article{position:absolute;left:7.15vw;top:50%;width:40vw;transform:translateY(-46%)}
+.heldMoment .pocket{display:flex;align-items:center;gap:.72em;color:#dbc098;text-transform:uppercase;letter-spacing:.22em;font:500 clamp(11px,1.03vw,20px)/1.2 var(--font);margin-bottom:1.69vh}
+.pocket .escapement{width:2.08em;height:2.08em}
+.heldMoment h1{font:500 min(4.44vw,9.3vh)/1.09 var(--serif);text-transform:uppercase;letter-spacing:.016em;color:#f8e6cc;margin-left:-.035em;text-shadow:0 2px 6px #000b}
+.heldMoment p{font:italic 500 clamp(18px,min(2.03vw,4.23vh),51px)/1.25 EB,Georgia,serif;max-width:18.1em;color:#ebded0;text-wrap:pretty;margin:2.21vh 0 4.77vh}
+.throwNow{display:flex;flex-direction:column;align-items:center;width:fit-content}
+.throwNow .primary{width:min(24.31vw,42.23vh);font-size:clamp(12px,min(1.24vw,2.41vh),32px)}
+.throwNow small{text-transform:none;color:#deccba;font:500 clamp(14px,1.161vw,25px)/1.18 var(--font);letter-spacing:.025em;margin-top:1.67vh;text-align:center}
+.heldMoment .momentFoot{bottom:max(2.1vh,env(safe-area-inset-bottom))}
+.momentFoot .link,.momentFoot>span{font:500 clamp(11px,.88vw,18px)/1.24 var(--font);letter-spacing:.153em;text-transform:uppercase}
+.momentFoot>span{color:#d8cab9}
+@media (max-aspect-ratio:117/100){
+ .heldMoment{background:linear-gradient(0deg,#020609fa,#06090ef0 17%,#070912af 31%,transparent 47%,transparent 66%,#070c13e3 94%,#080d13fa)}
+ .heldMoment .nameplate{width:min(31vw,21vh)}
+ .heldMoment .momentTop{top:max(1.86vh,env(safe-area-inset-top))}
+ .heldMoment article{inset:12.61vh 4.5% max(8vh,env(safe-area-inset-bottom));transform:none;width:auto;display:flex;flex-direction:column;align-items:center;text-align:center}
+ .heldMoment .pocket{font-size:clamp(10px,min(2.9vw,1.63vh),19px);margin-bottom:.79vh}
+ .heldMoment h1{font-size:min(9vw,5.87vh)}
+ .heldMoment p{font-size:min(5.27vw,2.91vh);margin:auto 0 2.85vh;max-width:18em;text-wrap:balance}
+ .throwNow .primary{width:min(65vw,31vh);font-size:min(3.43vw,2.18vh)}
+ .throwNow small{font-size:min(3.8vw,2.04vh);margin-top:1.16vh}
+ .heldMoment .momentFoot{bottom:max(.9vh,env(safe-area-inset-bottom))}
+ .momentFoot .link,.momentFoot>span{letter-spacing:.103em;font-size:clamp(9px,min(2.65vw,1.897vh),17px)}
+}
+@media (min-aspect-ratio:117/100) and (max-height:510px){
+ .heldMoment .momentTop{top:2.5vh}
+ .heldMoment h1{font-size:min(4.42vw,9vh)}
+ .heldMoment p{font-size:min(2.67vw,4.61vh);margin:1.4vh 0 3.14vh}
+ .heldMoment .pocket{margin-bottom:1.14vh;font-size:clamp(9px,2.624vh,13px)}
+ .heldMoment .momentFoot{bottom:1.68vh}
+ .momentFoot .link,.momentFoot>span{font-size:clamp(9px,2.6vh,13px)}
+ .throwNow small{font-size:clamp(11px,3.18vh,14px)}
+ .throwNow .primary{width:min(29vw,48vh);font-size:clamp(10px,2.7vh,13px)}
+}
+@media(max-height:400px) and (orientation:landscape){.title .quick button{padding-block:.12em}}
+
+
+.realm .panelActions .carryLife{color:#ebc288;letter-spacing:.13em;min-height:37px;justify-content:center;align-self:center}
+.lives .heldLife{opacity:.79}
+.lives .openLife strong,.lives .openLife h3{color:#eccfa8}
+.lives .openLife button{min-height:41px;border:1px solid #d5a26188;background:#68211248;padding:.45rem .76rem;letter-spacing:.04em}
+.lives .openLife button:hover,.lives .openLife button:focus-visible{background:#732819}
+@media(max-height:500px){.realm .panel:has(.carryLife) .panelActions{row-gap:.1rem;margin-top:.4rem}.realm .panelActions .carryLife{min-height:32px}.lives .openLife button{min-height:34px}}
+
+.targets .life.openLife h3{margin:0}.targets .life span:empty{display:none}
+@media (max-width:580px){.targets .life{grid-template-columns:18px minmax(0,1fr) max-content;gap:7px;min-height:53px;padding:8px 0 2px}.targets .nextLife{grid-column:3}.targets .life.openLife h3{font-size:clamp(12px,3.8vw,15px)}.targets .openLife button{padding:.32rem .48rem;font-size:12px}.panel:has(.targets) .streetProse{font-size:clamp(15px,4.39vw,20px)}}

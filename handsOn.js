@@ -4,7 +4,7 @@ import {aimRay,focus} from './sight.js'
 import {tapStep} from './duel.js'
 import {plans,selectTool,wireTap} from './civic.js'
 import {openPanel,finishPanel,actions} from './deals.js'
-import {previous,saveCity} from './ledger.js'
+import {previous,saveCity,canKeep} from './ledger.js'
 import {sites} from './cartography.js'
 const el=x=>document.getElementById(x)
 export class HandsOn{
@@ -37,13 +37,19 @@ export class HandsOn{
   this.r?.clear()
   this.pulsePointer=null
   this.contacts.clear();this.pressed.clear();this.stick=null;this.left=null;this.right=null
-  this.ui.ui.classList.remove('riposte','mounted','sketch','warnSteel')
+  this.ui.ui.classList.remove('riposte','mounted','sketch','warnSteel','timeFold','timeRunning')
   this.display=''
  }
  attach(){
   const r=this.r
   if(!r)return
   this.fallback=false
+  // Expiry isn't a user gesture, so pointer lock may be unavailable.
+  // Discard the unfinished drag and keep the first new click playable.
+  r.clockReleased=()=>{
+   this.clear()
+   if(!this.locked&&!this.ui.touch)this.fallback=true
+  }
   r.panelChanged=panel=>{
    if(panel){this.unlock();this.rows=[]}
    this.clear();this.ui.draw()
@@ -57,7 +63,7 @@ export class HandsOn{
   else if(!this.r.panel)this.lock()
  }
  togglePhoto(){
-  if(!this.r||this.g.paused||this.ui.modal||this.r.panel)return
+  if(!this.r||this.g.paused||this.ui.modal||this.r.panel||this.r.suspended)return
   this.g.togglePhoto()
   this.r.photo=this.g.photo;this.ui.clean=false;this.clear()
   this.ui.draw();this.refresh()
@@ -66,6 +72,14 @@ export class HandsOn{
   const r=this.r,g=this.g,ui=this.ui
   if(!this.active||r.asleep)return
   g.sfx.unlock()
+  if(k==='rewind'){
+   if(!r.reverseThrow())return
+   this.clear();this.ui.draw()
+   if(r.suspended)this.unlock()
+   else this.lock()
+   return
+  }
+  if(r.suspended)return
   if(k!=='primary'&&k!=='defend'&&k!=='jump')g.sfx.play('tick',.451,1.27)
   if(k==='leave'){r.open();return}
   if(k==='choice'){
@@ -102,9 +116,23 @@ export class HandsOn{
    case 'cycle':r.plan=(r.plan+(i<0?1:plans.length-1))%plans.length;break
    case 'turn':if(r.active==='build')r.turn=(r.turn+1)%4;else if(r.active==='cut')r.seamAngle=r.seamAngle?0:PI*.5;else if(r.world.panes.some(n=>n.state===1))r.world.recall(true);break
    case 'wiretap':if(r.active==='cut')wireTap(r);break
-   case 'store':if(!r.save(true)&&!r.pillar)r.note(r.say('No se pudo guardar','Save failed'));break
+   case 'store':if(canKeep(r)){ui.go('adoptLife');return}if(!r.save(true)&&!r.pillar)r.note(r.say('No se pudo guardar','Save failed'));break
    case 'photo':this.togglePhoto();return
   }
+ }
+ // Discrete taps and the keyboard go through the same projected stroke,
+ // visibility check and wire length budget as a freehand drag.
+ joinMarks(from,to){
+  const r=this.r,s=r?.suspended,w=this.g.wire
+  if(!s||r.back||from==null||to==null||from===to||!r.hearing)return false
+  const p=r.hooks?.find(h=>h.a.id===from),q=r.hooks?.find(h=>h.a.id===to)
+  if(!p||!q||Math.hypot(p.x-q.x,p.y-q.y)>1.824)return false
+  w.begin(p.x/this.g.asp,p.y)
+  w.extend(q.x/this.g.asp,q.y)
+  w.end()
+  if((r.sutured||0)<=s.start)return false
+  this.handle('rewind')
+  return true
  }
  keyDown(e){
   const g=this.g,r=this.r
@@ -151,6 +179,12 @@ export class HandsOn{
    return true
   }
   if(r.asleep)return true
+  if(e.code==='Digit6'||e.code==='Numpad6'){this.handle('rewind');return true}
+  if(r.suspended&&!e.code.startsWith('Arrow')){
+   const p=r.suspended
+   if(e.code==='KeyF'&&!r.back&&!this.g.wire.down&&p.mark==null)this.joinMarks(p.before,p.id)
+   return true
+  }
   r.keys.add(e.code)
   if(['KeyA','KeyD','KeyS'].includes(e.code))tapStep(r,e.code==='KeyS'?0:e.code==='KeyD'?1:-1)
   if(e.code==='KeyF'){
@@ -193,13 +227,14 @@ export class HandsOn{
  }
  mouseDown(e){
   const r=this.r,g=this.g,ui=this.ui
-  if(!this.active||r.panel||r.asleep)return
+  if(!this.active||r.panel||r.asleep||r.back)return
   if(e.pointerType==='touch'&&!ui.touch){ui.touch=true;ui.draw()}
   e.preventDefault();g.sfx.unlock()
   if(!this.locked){try{this.canvas.setPointerCapture?.(e.pointerId)}catch{}}
   const touch=e.pointerType==='touch'
   let pt={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0,button:e.button,touch,cut:false}
   if(e.button===2){
+   if(r.suspended){this.handle('rewind');return}
    const free=this.freeWire
    this.right=pt.id;r.secondary(true);if(free)this.lock();return
   }
@@ -217,7 +252,7 @@ export class HandsOn{
   }
  }
  mouseMove(e){
-  if(!this.active||this.r.panel||this.r.asleep)return
+  if(!this.active||this.r.panel||this.r.asleep||this.r.back)return
   const r=this.r,g=this.g,pt=this.contacts.get(e.pointerId)
   // Listening uses an absolute point on the visible canvas. Other tools
   // retain first-person relative aiming. A middle drag can still turn.
@@ -258,7 +293,19 @@ export class HandsOn{
   if(this.right===which){this.right=null;r.secondary(false)}
   const pt=this.contacts.get(which)
   if(pt){
-   if(pt.cut||this.left===which)r.endPrimary(cancel)
+   if(pt.cut||this.left===which){
+    const before=r.suspended
+    if(before&&!r.back&&!cancel&&pt.cut&&!g.wire.drawing){
+     const id=g.wire.knotId
+     if(id!=null&&before.mark!=null&&before.mark!==id&&this.joinMarks(before.mark,id))return true
+     before.mark=before.mark===id?null:id
+     before.steer=true
+     before.attempt=id==null?before.time+.911:0
+     if(id!=null)g.sfx.play('tick',.556,1.215)
+    }
+    r.endPrimary(cancel)
+    if(before&&!r.back&&(r.sutured||0)>before.start){this.handle('rewind');return true}
+   }
    else if(!pt.onlyLock&&!pt.touch&&!cancel&&Math.hypot(pt.dx,pt.dy)<7&&pt.button===0){r.primary();r.endPrimary()}
    this.contacts.delete(which)
   }
@@ -278,7 +325,7 @@ export class HandsOn{
   c.addEventListener('pointermove',e=>this.mouseMove(e))
   ui.ui.addEventListener('pointerdown',e=>{
    const r=this.r
-   if(!this.active||r.panel)return
+   if(!this.active||r.panel||r.suspended)return
    const target=e.target.closest('[data-r]'),held=target?.dataset.r
    if(e.target.closest('#townStick')){
     this.stick={id:e.pointerId};el('townStick').setPointerCapture(e.pointerId);this.touchWalk(e);e.preventDefault()
@@ -294,7 +341,7 @@ export class HandsOn{
   })
   ui.ui.addEventListener('pointermove',e=>{if(e.pointerId===this.stick?.id)this.touchWalk(e)})
   ui.ui.addEventListener('click',e=>{
-   if(!this.active)return
+   if(!this.active||this.r.back)return
    const spot=e.target.closest('[data-spot]'),node=e.target.closest('[data-r]')
    if(spot){this.handle('spot',+spot.dataset.spot);return}
    const map=e.target.closest('#wardMap')

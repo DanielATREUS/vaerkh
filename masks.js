@@ -3,6 +3,7 @@
 import {T,V,P,PI,TAU,Y,Z,Q,M,place,vec,quat,rot,aim,clamp,smooth,mix,ease,polar,tint,random} from './forge.js'
 import {form,patch,ridge} from './anatomy.js'
 import {portrait} from './features.js'
+import {glassModels} from './optics.js'
 import {skin} from './effigy.js'
 const sides=[-1,1]
 const pale=tint(0xcfb899,.187,.624,-.71),grey=tint(0x91806f,.322,.527,-.71),sepia=tint(0x9e7052,.218,.545,-.71)
@@ -639,6 +640,7 @@ function drape(b,silk){
 export function residentModels(bank){
  if(bank.pools.has('sabre'))return
  const def=(key,n,fn)=>bank.define(key,n,fn)
+ glassModels(bank)
  for(let j=0;j<4;j++){
   def('mask'+j,16,b=>b.node([0,0,0],null,[.937+.032*(j%2),1,.98],k=>portrait(k,j)))
   def('coat'+j,18,b=>coat(b,[wine,black,sea,leather][j]))

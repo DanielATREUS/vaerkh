@@ -4,6 +4,7 @@
 import {T,V,clamp,smooth,damp} from './forge.js'
 import {aimRay,angle,direction,line,sq} from './sight.js'
 import {hurt} from './combat.js'
+import {throwMark} from './rewind.js'
 import {report} from './goods.js'
 import {actorPose} from './actors.js'
 import {BORDER} from './borough.js'
@@ -55,6 +56,7 @@ export function releasePlate(r,launch){
   r.g.sfx.play('plate',.421,.791)
  }
  r.changed()
+ if(launch)throwMark(r,a)
 }
 function down(r,a,hard){
  if(r.gripped===a)r.gripped=null

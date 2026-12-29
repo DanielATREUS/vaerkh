@@ -12,6 +12,7 @@ import {movePact,paintPact,lensPact} from './pact.js'
 import {District} from './district.js'
 import {armWatch} from './wardens.js'
 import {Realm} from './realm.js'
+import {photograph,backFrame} from './backspin.js'
 import {Wire} from './wire.js'
 import {Echo} from './echo.js'
 import {Soundstage} from './sound.js'
@@ -910,6 +911,8 @@ export class Game{
   if(this.pulseCD>.1&&this.danger.some(d=>d.life-d.age<.219&&!d.resolved)&&Math.abs(this.vx)<3.6&&this.shield<=0)i.dash=true
  }
  render(){
+  this.view.post.reversal.value=0
+  if(this.realm?.back&&backFrame(this))return
   this.camera(0)
   this.bank.begin();this.fx.begin()
   this.paintActors()
@@ -917,6 +920,7 @@ export class Game{
   this.fx.close();this.bank.close()
   if(this.reduced)this.view.post.warp.value=0
   this.view.post.sever.value=this.wire.drawing?.93:Math.pow(this.wire.fade/.581,2)*.53
+  if(this.realm?.take)photograph(this.realm)
   this.view.draw(this.t)
  }
  info(){

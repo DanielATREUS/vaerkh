@@ -34,7 +34,7 @@ export function enterCity(id,copyFrom=null){
 const fields='echoes imprint x y z yaw pitch crouch third time ore coins vials weapons weapon spares level rep wanted heat deeds changes crimes slain collateral bled returns saves spells allies log home pin seal evac free exposed made repaired pledge toppled lost shatter maxChain seams scorches dismembered parries zone rubble'.split(' ')
 const bodyFields='commandedBy formerMask forgive skillUsed suspicion x y z yaw tilt hp plate source removed exposed cape tissue drain drip weapon dead kneel injured stolen angry friend seen trust talked story bag purse known grudge follow station evac alarm home alert target flee hood resurrection given'.split(' ')
 const props=(o,keys)=>Object.fromEntries(keys.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]))
-fields.push('binds','intercepts','bond','sundered','bypassed','sutured','exchanged')
+fields.push('rewinds','interventions','binds','intercepts','bond','sundered','bypassed','sutured','exchanged')
 bodyFields.push('recovery','iron','shockUntil','stun','duckUntil','danger')
 const actor=a=>props(a,bodyFields)
 export function previous(id=selectedCity()){ 
@@ -99,6 +99,7 @@ export function saveCity(r,explicit=false){
  if(r.rebuilding)return false
  try{
   localStorage.setItem(branchKey(r.slot??0),JSON.stringify(archive(r)))
+  if(explicit)r.take=null
   r.saveFailed=false;r.savedAt=r.time;r.unsaved=false;r.lastMark=[r.x,r.y,r.z]
   if(explicit)r.note(r.say('Partida guardada en este navegador','Saved in this browser'))
   r.hasSave=true
@@ -199,3 +200,35 @@ export function restoreCity(r,data=previous()){
  }finally{r.rebuilding=false}
 }
 
+
+// Taking a memory into the city is the one explicit exception to its
+// no-save rule. Even an unreadable or newer save occupies its slot.
+export function emptyLife(k){
+ if(!Number.isInteger(k)||k<0||k>2)return false
+ try{return localStorage.getItem(branchKey(k))===null}catch{return false}
+}
+export function canKeep(r){
+ const x=r?.deeds?.secondFall
+ return !!(r?.pillar&&r.slot===null&&(x?.outcome==='iron'||x?.outcome==='blood')&&!r.rebuilding&&!r.suspended&&!r.back&&!r.ready&&!r.asleep)
+}
+export function keepLife(r,k){
+ if(!canKeep(r)||!emptyLife(k))return false
+ const dest=branchKey(k)
+ let payload,placed=false
+ try{
+  payload=JSON.stringify(archive(r))
+  // Check again after serialization. A different tab may have continued.
+  if(!emptyLife(k))return false
+  localStorage.setItem(dest,payload)
+  placed=true
+  if(localStorage.getItem(dest)!==payload||!previous(k))throw Error('Unreadable life')
+  localStorage.setItem(key+'.active',String(k))
+ }catch{
+  // Never erase a later write by a different tab on quota failure.
+  try{if(placed&&localStorage.getItem(dest)===payload)localStorage.removeItem(dest)}catch{}
+  return false
+ }
+ r.pillar=null;r.take=null;r.slot=k;r.hasSave=true
+ r.saveFailed=false;r.unsaved=false;r.savedAt=r.time;r.lastMark=[r.x,r.y,r.z]
+ return true
+}

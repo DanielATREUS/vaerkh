@@ -9,9 +9,17 @@ export const voices={
  sword:["orso",12.255,3.196,1.22],
  gone:["orso",15.451,4.732,1.22],
  yield:["orso",20.183,3.73,1.22],
- hands:["orso",23.913,4.675,1.22]
+ hands:["orso",23.913,4.675,1.22],
+ twice:["second",0,3.172,1.28],
+ stopped:["second",3.172,7.218,1.22],
+ pulseLeft:["second",3.172,3.814,1.22],
+ run:["second",10.39,3.734,1.22],
+ residence:["second",14.124,3.802,1.22],
+ vow:["second",17.926,3.764,1.22],
+ recognise:["second",21.69,3.504,1.29]
 }
 export const cues={
+ windBack:['tide',19.193,1.816,.888,1,.144],
  heartbeat:['tide',1.281,.691,.673,1,.276],
  splash:['tide',5.39,2.733,1.281,1,.443],
  wade1:['tide',9.642,.816,2.738,.883,.218],
@@ -86,6 +94,14 @@ function articulate(who,clip,secs,delta){
  who.utter=blend(who.utter,voiced,5.641)
 }
 function silence(who){if(who)who.lips=who.purse=who.utter=0}
+// The score is a recorded stereo performance. The length of a pause or
+// conversation is chosen by the player. Start each phrase on its world
+// event instead of relying on the duration of a video or a fixed timer.
+const phrases={
+ cast:[1.452,2.658,.52],turn:[4.18,2.99,.99],land:[8.246,2.69,.583],
+ remember:[11.075,10.736,.921],confess:[13.849,7.948,.923],
+ blood:[22.012,6.52,1.15],iron:[28.991,8.473,.729]
+}
 export class Soundstage{
  constructor(){
   this.active=true;this.vol=.82;this.buffers={};this.bgm=[];this.times={};this.notes=[]
@@ -110,7 +126,9 @@ export class Soundstage{
    await ac.resume()
    await Promise.all(Object.entries(arr).map(async([name,src])=>{this.buffers[name]=await ac.decodeAudioData(bufferFromBase64(src))}))
    this.ready=true
+   const awaiting=this.nextPhrase
    if(this.wantMusic)this.music(this.wantMusic)
+   if(awaiting&&performance.now()-awaiting.at<1200)this.phrase(awaiting.name)
    if(this.pending&&performance.now()-this.pending.when<1600)this.speak(...this.pending.args)
    this.pending=null
   }catch(e){this.error=e.message;this.active=false}
@@ -134,7 +152,19 @@ export class Soundstage{
   let hz=rate*pitch,amp=gain*vol
   if(this.capture){this.notes.push({stamp,name,track,start,duration,amp,hz,pan});return}
   const ac=this.ctx,src=ac.createBufferSource(),g=ac.createGain(),lr=ac.createStereoPanner()
-  src.buffer=this.buffers[track];src.playbackRate.value=hz
+  if(name==='windBack'){
+   // The exact magnetic ratchet, unwinding. Separate storage so another
+   // use of the gauntlet never modifies a buffer already being played.
+   const clip=this.buffers[track],sr=clip.sampleRate
+   if(!this.ratchet){
+    const len=Math.round(duration*sr),at=Math.round(start*sr)
+    const back=ac.createBuffer(clip.numberOfChannels,len,sr)
+    for(let i=0;i<clip.numberOfChannels;i++)back.getChannelData(i).set(clip.getChannelData(i).slice(at,at+len).reverse())
+    this.ratchet=back
+   }
+   src.buffer=this.ratchet;start=0
+  }else src.buffer=this.buffers[track]
+  src.playbackRate.value=hz
   let end=stamp+duration/hz,tail=Math.min(.257,duration/hz*.2)
   g.gain.setValueAtTime(0,stamp);g.gain.linearRampToValueAtTime(amp,stamp+.005)
   g.gain.setValueAtTime(amp,end-tail);g.gain.linearRampToValueAtTime(0,end)
@@ -190,7 +220,8 @@ export class Soundstage{
   const u=this.line
   if(!u||this.pause||this.capture)return
   const a=u.who,close=r.panel==='talk'||r.panel==='lift'
-  if(a.dead||r.riding||r.asleep||(!close&&(a.angry||r.attackTime>.11||Math.hypot(a.x-r.x,a.z-r.z)>8.05))){
+  const byWire=u.name==='vow'||u.name==='recognise'
+  if(a.dead||r.riding||r.asleep||(!close&&((!byWire&&a.angry)||r.attackTime>.11||Math.hypot(a.x-r.x,a.z-r.z)>(byWire?19.05:8.05)))){
    this.hush();r.whisperTime=0;return
   }
   if(!close){
@@ -209,7 +240,37 @@ export class Soundstage{
   this.weatherFilter.frequency.setTargetAtTime(covered?1048:18900,t,.143)
   this.weatherGain.gain.setTargetAtTime(covered?.887:2.52,t,.162)
  }
+ phrase(name){
+  if(this.capture)return
+  this.nextPhrase=null
+  if(!this.ready){
+   if(name&&this.active&&this.ctx)this.nextPhrase={name,at:performance.now()}
+   return
+  }
+  const ac=this.ctx,t=ac.currentTime
+  if(this.cue){
+   const {part,level}=this.cue
+   part.onended=null
+   level.gain.cancelScheduledValues(t);level.gain.setTargetAtTime(0,t,.042)
+   part.stop(t+.266);this.cue=null
+  }
+  if(!name||!this.active||this.pause||!this.buffers.salt||!this.scoreLevel)return
+  const [offset,length,volume]=phrases[name],part=ac.createBufferSource(),level=ac.createGain()
+  const main=this.scoreLevel.gain,base=this.scoreLevel.nominal
+  main.cancelScheduledValues(t);main.setTargetAtTime(.017,t,.083)
+  main.setTargetAtTime(base,t+length-.138,.463)
+  part.buffer=this.buffers.salt
+  part.connect(level).connect(this.bed)
+  level.gain.setValueAtTime(0,t)
+  level.gain.linearRampToValueAtTime(volume,t+.029)
+  level.gain.setValueAtTime(volume,t+length-.274)
+  level.gain.linearRampToValueAtTime(0,t+length)
+  this.cue={level,part}
+  part.onended=()=>{if(this.cue?.part===part)this.cue=null}
+  part.start(t,offset,length)
+ }
  music(kind){
+  this.phrase(null)
   this.wantMusic=kind
   if(!this.ready||this.capture)return
   const ac=this.ctx,t=ac.currentTime
@@ -224,7 +285,9 @@ export class Soundstage{
     filter.type='lowpass';filter.frequency.value=18900;filter.Q.value=-.1
     this.weatherGain=g;this.muffled=false
     src.connect(filter).connect(g)
-   }else src.connect(g)
+   }else{
+    this.scoreLevel=g;g.nominal=level;src.connect(g)
+   }
    g.connect(this.bed);src.start(t,offset)
    this.bgm.push([src,g])
   }

@@ -19,13 +19,16 @@ import {wings,breakSeal,takeOff,ground,rideCamera,stepFlight,poseDragon,rider} f
 import {selectedCity,previous,saveCity,restoreCity} from './ledger.js'
 import {report} from './goods.js'
 import {stepPillar,readSteel} from './pillar.js'
+import {secondStep,showPromise} from './secondfall.js'
+import {clockStep,rewind,commitThrow} from './rewind.js'
+import {clockMoulds,drawEscapement} from './escapement.js'
 import {distant} from './far.js'
 import {drawPulse,pulseStep,listenCut} from './pulse.js'
 const sides=[-1,1]
 const near=(x,z)=>Math.floor(x/4)+128*Math.floor(z/4)
 export function townModels(bank){
  if(bank.pools.has('street'))return
- boroughModels(bank);residentModels(bank);armourModels(bank);distant(bank)
+ boroughModels(bank);residentModels(bank);armourModels(bank);distant(bank);clockMoulds(bank)
 }
 export class Realm{
  constructor(g,resume=false){
@@ -61,9 +64,14 @@ export class Realm{
  fly(){return takeOff(this)}
  land(){return ground(this)}
  save(explicit=false){return saveCity(this,explicit)}
- open(menu,a){openPanel(this,menu,a)}
+ reverseThrow(){
+  if(this.back)return false
+  if(this.suspended){commitThrow(this);return true}
+  return rewind(this)
+ }
+ open(menu,a){if(menu)this.take=null;openPanel(this,menu,a)}
  choices(){return actions(this)}
- use(steal=false){interact(this,steal)}
+ use(steal=false){this.take=null;interact(this,steal)}
  crime(n){
   let a=this.actors.find(x=>x.faction===n.faction&&!x.dead&&!x.friend&&sq(x,n.p)<54)
   if(a)report(this,a,1,true)
@@ -76,6 +84,7 @@ export class Realm{
   if(this.log.length>48)this.log.length=48
  }
  voiceLine(a,es,en,duration=3.711,cue=''){
+  this.wireVoice=cue==='vow'||cue==='recognise'
   this.whisperer=a;this.whisper=this.say(es,en);this.whisperTime=this.time+duration
   if(cue)this.g.sfx.speak(cue,a)
  }
@@ -105,6 +114,7 @@ export class Realm{
   guard(this,active)
  }
  lookBy(x,y){
+  if(this.suspended&&(x||y))this.suspended.steer=true
   this.yaw+=x;this.pitch=clamp(this.pitch-y,-1.342,1.311)
  }
  clear(){
@@ -252,6 +262,11 @@ export class Realm{
  tick(dt){
   const g=this.g
   if(this.panel)return
+  if(this.ready){
+   if(!g.reduced)g.t+=dt*.351
+   this.camera();return
+  }
+  if((this.take||this.suspended||this.back||this.after)&&clockStep(this,dt))return
   if(this.hitStop>0){this.hitStop=Math.max(0,this.hitStop-dt);dt*=.21}
   // A single breath to read the stolen wire. Moving, attacking or using it
   // ends the grace period. Switching tools cannot refresh it.
@@ -269,6 +284,7 @@ export class Realm{
   this.camera()
   g.fx.step(dt);g.wire.tick(dt);this.world.step(dt)
   stepCombat(this,dt);stepPeople(this,dt);stepCivic(this,dt);pulseStep(this,dt)
+  if(this.deeds.secondFall)secondStep(this)
   if(!this.pillar&&this.tickno%573===0&&!this.asleep&&!this.mend.length&&(!this.lastMark||this.unsaved||Math.hypot(this.lastMark[0]-this.x,this.lastMark[2]-this.z)>2.17))this.save()
   if(this.tickno%4===0){
    this.hover=focus(this)
@@ -299,6 +315,7 @@ export class Realm{
    }else if(this.holdStrike){fov-=ease(0,.387,this.charge)*1.211}
    if(this.blockRecoil)roll-=.099*this.blockRecoil
   }
+  if(this.suspended&&asp<.736)fov+=9.393
   fov-=this.defend*3.263;fov+=this.walk>1.17?(this.walk-1.17)*4.63:0
   if(this.riding){rideCamera(this);return}
   let co=Math.cos(this.pitch)
@@ -333,18 +350,24 @@ export class Realm{
    const duration=Math.max(0,g.wallTime-(this.poseSince??g.wallTime))
    const approach=g.reduced?.73:ease(0,3.319,duration)
    let pose=actorPose(a,t+duration*.759),p=pose.at(pose.head),dir=eye.clone().sub(p).normalize()
-   const l=asp<.94?1.862:1.171-.147*approach
+   const memory=a.id===0&&this.panel==='talk'&&this.deeds.secondFall&&!this.deeds.secondFall.outcome
+   const lean=memory?(g.reduced?.78:ease(0,6.627,duration)):0
+   const l=asp<.94?1.862-.147*lean:1.171-.147*approach-.108*lean
    dir.y=clamp(dir.y,-.257,.267);dir.normalize()
    let source=p.clone().addScaledVector(dir,Math.min(l,Math.max(.759,eye.distanceTo(p))))
    const narrow=asp<1.126
-   p.y-=narrow?.403:.097-.013*approach
-   v.look(source,p,narrow?47:38.113,0,narrow?0:.219)
+   p.y-=narrow?.403-.026*lean:.097-.013*approach-.023*lean
+   v.look(source,p,narrow?47:38.113-2.612*lean,0,narrow?0:.219)
    this.speaker=p.clone()
    post.aperture.value=g.q>0?.528:0;post.focal.value=source.distanceTo(p)-.038
   }else if(this.panel==='bag'){
    const hero=V(this.x,this.y+.958,this.z)
    const pos=V(Math.sin(this.yaw+.511),.123,-Math.cos(this.yaw+.511)).multiplyScalar(asp<1?3.311:2.897).add(hero)
    v.look(pos,hero,44.82,0,asp<1?0:.207,asp<1?.171:0)
+  }else if(this.ready){
+   const wide=asp>1.17,phase=g.reduced?0:g.wallTime*.514
+   cam.y+=.033*Math.sin(phase)
+   v.look(cam,target,fov-(wide?5.9:0)-1.21*Math.sin(phase*.567),roll,wide?-.156:0,wide?0:-.02)
   }else v.look(cam,target,fov,roll)
   v.focus.set(this.x+this.look.x*8,3.8,this.z+this.look.z*8)
  }
@@ -425,6 +448,8 @@ export class Realm{
   if(this.faults.light>0)v.lamp('C',this.faults.glow,17.177*this.faults.light,V(1.786,.476,.152))
   if(this.boom>0)v.lamp('C',this.boomAt,31.371*this.boom,V(2.739,.331,.074))
   this.weather()
+  if(this.suspended)drawEscapement(this)
+  else if(this.deeds.secondFall)showPromise(this)
  }
  weather(){
   const g=this.g,fx=g.fx,t=g.t,e=g.view.camera.position

@@ -1,6 +1,7 @@
 // The same skeletal points used to pose an inhabitant are the centres of hit
 // capsules. Detachment takes the actual pose, including any armour still fitted.
 import {T,V,P,PI,TAU,Y,Z,Q,M,place,vec,quat,rot,aim,clamp,smooth,mix,ease,polar,tint,random} from './forge.js'
+import {instrument,expression,ocularBeat} from './optics.js'
 import {fallenPose} from './ragdoll.js'
 import {hiltBasis,knuckles} from './armour.js'
 import {joint} from './keeper.js'
@@ -161,9 +162,10 @@ export function actorPose(a,t){
 }
 
 
-export function drawBody(bank,a,t,lod=false,getPart=-1){
+export function drawBody(bank,a,t,lod=false,getPart=-1,context=null){
  const pose=actorPose(a,t)
  const {s,at,frame,torsoQ,headQ,head,hip,torso,off,limbs}=pose
+ const attitude=context?.talking?expression(a,headQ,context):null
  const red=a.faction===1
  const health=a.flinch*.169
  const fx=(id=-1)=>[id===a.flinchId?health:0,a.plate[id]>0?-.2-clamp(1-a.plate[id]/plateCapacity[id]):0,a.stun>0?.028:0,a.plate[id]>0&&red?-1:0]
@@ -185,7 +187,11 @@ export function drawBody(bank,a,t,lod=false,getPart=-1){
   if(a.cape&&(!a.dead||a.fallAge<.439))paint('coatTail'+style,torso,torsoQ.clone().multiply(rot(.067+.122*a.speed+.044*Math.cos(t*2.8+a.id),0,-.048*Math.sin(t*1.991))),[1,(1-.259*a.kneel)*(a.dead?1-ease(.196,.446,a.fallAge):1),1],-1,bare)
  }
  if(!miss(a,0)&&(getPart<0||getPart===0)){
-  if(!lod)rod('nerve',off([0,.301,.017]),head,.78,0)
+  if(!lod){
+   // Anchor the bundle at the nape, behind the jaw's full speaking arc.
+   const neck=a.plate[0]?head:place(head,headQ,[0,-.061,-.053])
+   rod('nerve',off([0,.301,-.016]),neck,a.plate[0]?.78:.639,0)
+  }
   if(a.plate[0]){
    layer('helm','distantHelm',head,headQ,lod?1:.982*.821,0)
    if(fine)paint([1,22,35].includes(a.source[0])?'visor1':'visor0',head,headQ,.982*.821,0)
@@ -195,15 +201,21 @@ export function drawBody(bank,a,t,lod=false,getPart=-1){
    const blink=a.dead||a.stun>.074?1:ease(.461,.546,eye)*(1-ease(.552,.666,eye))
    const identity=a.copy??a.id,skin=likeness[identity]??style
    const face=fx(0)
+   const kind=craft(a.copy==null?a:{role:a.role,id:a.copy})
+   const lens=kind===0&&context&&fine
+   const beat=lens?ocularBeat(a,t,context.house,context.echo,context.reduced):0
    const phase=t+identity*4.342
    const gaze=Math.floor(phase*.613)
    const glance=a.dead?0:.147*mix(Math.sin((gaze-1)*3.929),Math.sin(gaze*3.929),ease(.001,.043,phase*.613-gaze))+.052*Math.sin(t*2.634)+.087*(a.look||0)
    face[0]=(a.angry?-2:a.injured||a.drip>0||a.stun>0?-1:0)-.46*clamp(a.purse||0)
-   face[3]=10+blink;face[1]=a.dead?0:a.lips||0;face[2]=Math.max(0,identity)+.5+clamp(glance,-.37,.37)
+   face[3]=10+Math.max(blink,attitude?.blink||0);face[1]=a.dead?0:a.lips||0;face[2]=Math.max(0,identity)+.5+clamp(attitude?attitude.glance+.281*glance:glance,-.37,.37)
+   // Forty identities occupy the low six whole bits, gaze the fraction.
+   // Send shutter power alongside them without another instance attribute.
+   face[2]+=64*Math.round(beat*63)
    paint('mask'+skin,head,headQ,[.181+.004*((identity+1)%3),.184+.003*((identity+2)%3),.187],0,face)
    paint(a.hood?'hood'+style:'coils',head,headQ,.19,0)
-   let kind=craft(a.copy==null?a:{role:a.role,id:a.copy})
    if(kind>=0)paint('craft'+kind,head,headQ,.188,0)
+   if(lens)instrument(paint,head,headQ,context.house,beat)
   }else{
    paint('distantHead',head,headQ,1,0)
    if(a.hood)paint('snood'+style,head,headQ,.204,0)
@@ -280,7 +292,7 @@ export function drawArms(r){
   let grip=V(sign*(strong?.337:.273)+sway,(strong?-.231:-.246)+pulse,-.491-run*.021*sign*Math.cos(r.stride))
   if(!carrying&&!held)grip.y-=.058-.108*ready
   if(strong&&held)grip.y-=.221
-  if(r.gripped&&strong)grip.lerp(V(.273,-.197,-.633),r.gripped.iron?.drag||0)
+  if(r.gripped&&strong)grip.lerp(V(.273,r.ready?-.328:-.197,-.633),r.gripped.iron?.drag||0)
   if(!strong&&held){
    const portrait=1-ease(.57,1.127,g.asp)
    grip.lerp(V(-.309,-.229,-.498),.723)

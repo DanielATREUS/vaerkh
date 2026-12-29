@@ -82,7 +82,12 @@ export function drawCrowd(r){
    r.sphere.radius=a.dead?2.16:1.61
    if(!r.frustum.intersectsSphere(r.sphere))continue
   }
-  drawBody(bank,a,r.time+(a===r.subject&&r.panel?(g.wallTime-r.poseSince)*.759:0),d>[24,49,92,198,408][g.q])
+  const talking=a===r.subject&&!!r.panel
+  const age=talking?Math.max(0,g.wallTime-r.poseSince):0
+  const x=r.deeds.secondFall
+  const close=talking||a.role==='medic'&&d<39
+  const detail=close?{talking,age,house:r.world.dwellings[a.id],reduced:g.reduced,echo:!!(a.id===0&&x&&!x.outcome)}:null
+  drawBody(bank,a,r.time+age*.759,d>[24,49,92,198,408][g.q],-1,detail)
  }
  if(r.third&&!r.closeThird||r.riding||r.asleep||r.photo||r.panel==='bag'){
   const a=r.self

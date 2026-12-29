@@ -1,3 +1,5 @@
+import {caseOpen} from './secondfall.js'
+import {beatDial,dialHTML,timeHint} from './beatDial.js'
 import {bladeWarning} from './duel.js'
 import {pillarHint} from './pillar.js'
 export function updateStreet(ui){
@@ -16,12 +18,13 @@ export function updateStreet(ui){
  show('great',banner);show('rumour',toast)
  if(banner){write('newType',r.bannerSub||'');write('newThing',r.bannerName||'')}
  if(toast)write('rumour',joining||r.toast)
- const whisper=r.whisperTime>now&&!r.asleep&&!r.whisperer?.dead&&!r.whisperer?.angry&&(r.whisperer?sq(r,r.whisperer)<64:true)&&r.attackTime<.11&&!banner&&!r.riding
+ const whisper=r.whisperTime>now&&!r.asleep&&!r.whisperer?.dead&&(r.wireVoice||!r.whisperer?.angry)&&(r.whisperer?sq(r,r.whisperer)<(r.wireVoice?361:64):true)&&r.attackTime<.11&&!banner&&!r.riding
  show('whisper',whisper)
  if(whisper){write('whose',r.whisperer?.name||'');write('what','“'+r.whisper+'”')}
  const zone=r.zoneTTL>now&&!r.asleep&&!banner&&!toast&&!r.danger
  show('where',zone);if(zone)write('where',zoneName(r,r.zone||1))
- const hint=activeHint(ui,r)
+ beatDial(ui)
+ const hint=r.suspended||r.take?timeHint(ui):activeHint(ui,r)
  show('cityHint',!!hint&&!r.asleep&&!whisper&&!(g.asp<1.126&&banner));if(hint)write('cityHint',hint)
  const active=r.riding?label(r,'fire'):r.hearing?label(r,'listen'):r.active==='strike'?(r.weapon?label(r,r.weapon===2?'falx':'blade'):''):label(r,r.active)
  write('inHand',active);show('inHand',!!active&&(!ui.touch||r.active!=='build')&&!r.asleep)
@@ -40,7 +43,7 @@ export function updateStreet(ui){
 }
 export function streetInk(ui){
  const g=ui.g,j=ui.pen,u=ui.scale,w=g.w,h=g.h,r=g.realm
- if(r.asleep||r.panel||ui.modal||g.paused||g.photo)return
+ if(r.asleep||r.panel||ui.modal||g.paused||g.photo||r.back)return
  j.save();j.translate(w*.5,h*.5);j.scale(u,u)
  j.lineWidth=1.145;j.lineCap='round';j.shadowColor='#080a0b';j.shadowBlur=4
  const a=r.hot?.a,range=r.riding?10:5.72
@@ -177,7 +180,8 @@ export function guides(ui){
   [t('Herramientas y equipo','Tools and gear'),'Q · I'],
   [t('Plano y recuerdos','Map and ledger'),'M · J'],
   [t('Cambiar vista y foto','View and photo'),'V · P'],
-  [t('Usar sangre','Use blood'),'H']
+  [t('Usar sangre','Use blood'),'H'],
+  [t('Rebobinar un lanzamiento','Rewind a throw'),'6']
  ]
  return `<p class="streetProse">${t('Puedes ayudar a Iria, negociar con Orso o perderte por los canales. Un yelmo robado engaña a quienes no vieron el robo.','Help Iria, bargain with Orso or vanish into the canals. A stolen helm fools anyone who missed the theft.')}</p>
  <div class="cityKeys ${ui.touch?'keyTouch':''}">${list.map(([text,k])=>`<div><span>${text}</span>${ui.touch?ico(k):key(k)}</div>`).join('')}</div>
@@ -270,7 +274,7 @@ function hud(ui,r){
    <div class="metalBar">${[0,1,2,3,4,5].map(i=>`<i id="piece${i}"></i>`).join('')}</div>
    <div id="identityTag"></div>
   </div>
-  ${tnode('where')}${tnode('rumour')}
+  ${dialHTML()}${tnode('where')}${tnode('rumour')}
   <div class="great" id="great"><small id="newType"></small><b id="newThing"></b></div>
   <div class="whisper" id="whisper"><small id="whose"></small><span id="what"></span></div>
   <div class="touchNear" id="nearThing">
@@ -332,6 +336,9 @@ function context(r,ui){
 }
 function activeHint(ui,r){
  const t=(es,en)=>r.say(es,en),touch=ui.touch
+ if(r.deeds.secondFall&&caseOpen(r)&&r.hover?.item===r.actors[0]&&!r.hearing&&!r.held&&!r.gripped&&!r.crouch&&r.time-r.deeds.secondFall.at<21&&!r.actors[0].angry){
+  return touch?t('Habla con Iria. Recuerda los dos derrumbes.','Speak to Iria. She remembers both collapses.'):t('E  ·  Iria recuerda los dos derrumbes.','E  ·  Iria remembers both collapses.')
+ }
  let msg=''
  if(r.riding)msg=touch?t('↑ ↓  altura   ·   Mantén el filo para quemar','↑ ↓  height   ·   Hold blade to breathe fire'):t('WASD  Vuelo     Espacio / Shift  Altura     Clic  Fuego','WASD  Fly     Space / Shift  Height     Click  Fire')
  else if(r.free&&r.time-r.air.release<21&&!r.air.landed)msg=touch?t('Abre Acciones para llamar a Elia.','Open Actions to call Elia.'):t('G    Llamar a Elia    ·    Q    Acciones','G    Call Elia    ·    Q    Actions')

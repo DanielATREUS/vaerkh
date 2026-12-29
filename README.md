@@ -1,6 +1,6 @@
 [![VÆRKH. Elia roars. Two blades meet. A magnetic gauntlet throws the collector through the last pillar of a house.](preview.webp)](https://vaerkh.atreus.chatgpt.site/)
 
-[**Play in your browser**](https://vaerkh.atreus.chatgpt.site/) · [**Play The Last Pillar**](https://vaerkh.atreus.chatgpt.site/?duel=1&lang=en) · [Watch the 59-second trailer](https://vaerkh.atreus.chatgpt.site/making-of/?lang=en) · [Astra Games](https://astra-games.ycombinator.com/g/vaerkh-26j) · [Creative and production prompts](PROMPTS.md) · [Offline download](https://vaerkh.atreus.chatgpt.site/making-of/VAERKH-offline.zip)
+[**Play in your browser**](https://vaerkh.atreus.chatgpt.site/) · [**Rewind the throw**](https://vaerkh.atreus.chatgpt.site/?lang=en&rewind=1) · [**Choose an ending**](https://vaerkh.atreus.chatgpt.site/pulse/?lang=en) · [Compare the two falls](https://vaerkh.atreus.chatgpt.site/making-of/?lang=en#twins) · [Play The Last Pillar](https://vaerkh.atreus.chatgpt.site/?duel=1&lang=en) · [Watch the 59-second trailer](https://vaerkh.atreus.chatgpt.site/making-of/?lang=en) · [Astra Games](https://astra-games.ycombinator.com/g/vaerkh-26j) · [Creative and production prompts](PROMPTS.md) · [Offline download](https://vaerkh.atreus.chatgpt.site/making-of/VAERKH-offline.zip)
 
 # VÆRKH
 
@@ -13,6 +13,15 @@ This is a bilingual 3D sandbox built with Codex, Three.js and WebGL 2. Original 
 ## Play
 
 In the city, talk to Iria with **E**, take her wire and press **5**. Start on her pulse, drag to Orso and release. Their wounds and their houses change places. Use **Other lives** in the pause menu to try the same moment another way.
+
+**Try [Rewind](https://vaerkh.atreus.chatgpt.site/?lang=en&rewind=1) or [choose the ending of a short film](https://vaerkh.atreus.chatgpt.site/pulse/?lang=en).** Orso is already in your grip. Throw him through the last pillar. Iria drops. You have eight seconds to press **6** or tap the clock. As the house rises, look for the pulses on their chests.
+
+- Drag between the two pulses, tap them in succession, or use **F** when the pair is in reach. Iria and Orso trade wounds and houses. The same throw falls on a different heart. Press **6** again without joining them to see the original outcome.
+- Listen to Iria, then press **E** or tap **Talk**. Give Orso your blood and rebuild his house, steal the dented plate he was wearing, or walk away. The guard remembers other crimes. Watch the aperture on Iria’s cheek. The brass leaves follow the pulse of the house bound to her.
+- Rewind uses a throw in the running simulation. In a saved life, acquire the gauntlet and the wire to try it on someone else. The last throw expires after eight seconds of play or when you open a panel. Only the resulting world is saved. You can leave a memory without saving.
+- **Keep this life.** After making the pact or taking the breastplate, open Pause or press **K** and explicitly choose an empty slot. The running city becomes your active saved life. Occupied slots stay protected. Save the other outcome in another empty slot to visit both futures later. You can play the whole scene without choosing a slot.
+
+[Compare the two falls side by side](https://vaerkh.atreus.chatgpt.site/making-of/?lang=en#twins). For this throw, Orso leaves at 16.67 m/s in both runs. The last pillar gives way and 102 additional parts lose support. The test in [twins.cjs](test/twins.cjs) samples the city every three simulation ticks. It compares each loose structural member’s identity, state, position and rotation over 76 paired samples. Dust, lighting and actors are free to differ.
 
 **Try The Last Pillar.** Select **Duel** on the title screen, or open [the playable encounter](https://vaerkh.atreus.chatgpt.site/?lang=en&duel=1). Orso is standing between you and the last column of Iria’s house. The three openings give you different tools and a few seconds to act. You can move, change tools, leave, or play out the consequences anywhere in the district. Replaying a duel leaves all three saved lives intact.
 
@@ -65,7 +74,9 @@ window.game.realm.world.sites.map(house => house.owner)
 | --- | --- |
 | `realm`, `population`, `kin`, `deals`, `names` | Forty inhabitants, three factions, twenty linked stories, witness knowledge, identity theft, trade and recruitment |
 | `pulseMesh`, `pulse`, `sutures`, `ledger`, `futures` | A physical organ per house, occlusion-tested veins, nearest-stroke intersections and a persisted permutation of owners |
-| `actors`, `features`, `masks`, `hands` | Four facial texture regions, facial proportions, eyelids, gaze, speech motion, wound reactions and jointed grips |
+| `hourglass`, `backspin`, `rewind`, `escapement`, `beatDial` | A reversible throw, bounded rendering history and the projected clock in the frozen city |
+| `secondfall`, `threshold` | Iria’s testimony, the price of an escort, witnesses and the collector’s stolen breastplate |
+| `actors`, `features`, `masks`, `hands`, `optics` | Four facial texture regions, facial proportions, eyelids, gaze, speech motion, wound reactions and jointed grips |
 | `combat`, `duel`, `fencing`, `sight` | Swept attacks against posed hit capsules and buildings, sidesteps, deflections, separate plate and tissue damage, equipment provenance |
 | `pillar`, `lodestone`, `ragdoll` | Three unsaved entry points into one simulation, a spring for a captured breastplate, predicted impacts and a 15-point body on death |
 | `borough`, `houses`, `ruin`, `civic` | A directed support graph, building plans, broken staircases and salvage |
@@ -81,7 +92,7 @@ Buildings use authored parts and a connectivity model. A few beams can carry a l
 
 ## Reproduce the checks
 
-The 19 suites are optional, local browser tests against the game itself. A browser with working WebGL 2 is required. Install Playwright separately if you want to run the suite.
+The 25 suites are optional, local browser tests against the game itself. A browser with working WebGL 2 is required. Install Playwright separately if you want to run the suite.
 
 ```sh
 npm install --no-save playwright
@@ -89,7 +100,7 @@ npx playwright install chromium
 npm test
 ```
 
-To use an installed Chromium-based browser, set `CHROMIUM_PATH` to its executable. Pass test names to run a subset such as `npm test -- pillar fencing lodestone`. The script builds a temporary inspection version, checks the game through its own simulation and restores a release build on exit. The tests stage particular world states to exercise collisions, ownership, pursuit, conversation, save/load and damage deterministically. They do not measure graphics performance or real hardware compatibility.
+To use an installed Chromium-based browser, set `CHROMIUM_PATH` to its executable. Pass test names to run a subset such as `npm test -- twins rewind testimony continuum iris afterlife`. The script builds a temporary inspection version, checks the game through its own simulation and restores a release build on exit. The tests stage particular world states to exercise collisions, ownership, pursuit, conversation, save/load and damage deterministically. They do not measure graphics performance or real hardware compatibility.
 
 ## Credits and distribution
 

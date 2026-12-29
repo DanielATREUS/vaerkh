@@ -115,9 +115,9 @@ export function stitchMarks(ui){
  const rects=[]
  j.save();j.textAlign='center';j.textBaseline='middle'
  for(const h of [...hooks].sort((a,b)=>Number(b===start||b===finish||b===aim)-Number(a===start||a===finish||a===aim))){
-  const p=h.a,locked=h===start||h===finish,focused=locked||aim===h
+  const p=h.a,locked=h===start||h===finish||r.suspended?.mark===p.id,focused=locked||aim===h
   const x=W*.5+h.x*s,y=(1-h.y)*s
-  const pulse=.5+.5*Math.sin(6.141*r.time+p.id)
+  const pulse=.5+.5*Math.sin(6.141*(r.time+(g.reduced?0:r.suspended?.time||0))+p.id)
   const R=(focused?16.7:11.2)*m+(p.dead?0:1.9*pulse)
   const tone=p.dead?'#a1f2f4':locked?'#fffbd7':'#ffc49c'
   j.save();j.translate(x,y)

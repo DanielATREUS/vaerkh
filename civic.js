@@ -206,6 +206,7 @@ export function selectTool(r,kind){
  const hear=kind==='listen'
  if(hear)kind='cut'
  if(kind==='build'&&!r.tools.has('core')||kind==='cut'&&!r.tools.has('wire')||kind==='lift'&&!r.tools.has('fist'))return false
+ if(kind!=='lift')r.take=null
  if(r.gripped&&kind!=='lift')releasePlate(r,false)
  if(r.held&&kind!=='lift')throwPart(r,false)
  r.active=kind;r.hearing=hear;r.charge=0;r.holdStrike=false;r.holdGuard=false;r.guardTime=0;r.g.wire.cancel()
@@ -217,6 +218,7 @@ export function selectTool(r,kind){
  return true
 }
 export function magnet(r){
+ r.take=null
  if(r.gripped){releasePlate(r,true);return}
  if(r.held){throwPart(r,true);return}
  let ray=aimRay(r),hit=r.world.cast(ray,16.6,.089)

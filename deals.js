@@ -5,6 +5,7 @@ import {grant,label,partName,armourMax,factionName,zoneName,fitPlate,removePlate
 import {sq,dist,angle,direction,line,sees,focus,faces} from './sight.js'
 import {wear,keep,repairFlesh} from './names.js'
 import {familyChoices,history,tale,unmask} from './kin.js'
+import {testimony,lineFor,makeOffer} from './secondfall.js'
 import {homeOf,intact} from './pulse.js'
 import {guard,hurt,hurtYou,bleed,kill} from './combat.js'
 import {selectTool,plans,prepareFuse,findHouse,restoreHouse} from './civic.js'
@@ -28,7 +29,11 @@ export function speak(r,a){
  const mask=identity(r,a),f=a.faction
  if(a.dead){openPanel(r,'corpse',a);return}
  const discovered=unmask(r,a,mask,rep),past=history(r,a,mask)
- if(a.id===0&&a.injured&&!a.angry){
+ const remembered=lineFor(r,a)
+ if(remembered){
+  cue=remembered;message=ink(r,...testimony[cue])
+  if(a.id===0)r.g.sfx.phrase('confess')
+ }else if(a.id===0&&a.injured&&!a.angry){
   cue='needle'
   message=ink(r,'Orso ya se ha cobrado dos veces. Me falta una ampolla para volver a andar. Te daré mi cuchilla y el hilo con el que cosía esta ciudad.','Orso has bled me twice today. One vial will get me back on my feet. Take my knife and the wire I used to stitch this city.')
  }else if(a.stun>.086||a.removed&48&&!a.forgive){
@@ -123,8 +128,9 @@ export function openLoot(r,a,force=false){
  r.theftAlert=seen||others.length>0;r.eyeWitness=seen?a.name:others[0]?.name||''
  openPanel(r,'lift',a)
  if(a.id===1&&a.stun>0){
-  r.actionLine=ink(r,'Basta. Llévate el metal y déjame el pulso.','Enough. Take the metal. Leave me my pulse.')
-  r.g.sfx.speak('yield',a)
+  const memory=lineFor(r,a)
+  r.actionLine=memory?ink(r,...testimony[memory]):ink(r,'Basta. Llévate el metal y déjame el pulso.','Enough. Take the metal. Leave me my pulse.')
+  r.g.sfx.speak(memory||'yield',a)
  }
 }
 function steal(r,a,fn,msg){
@@ -230,6 +236,7 @@ export function actions(r){
   },t('−1 sangre','−1 blood'),r.vials<1)
  }
  if(r.panel==='talk'){
+  makeOffer(r,a,mark,{finishPanel,restoreHouse,usePlate})
   const mask=identity(r,a)
   if(a.stun>0||a.removed&48&&!a.forgive){
    mark('take','Desarmar y registrar','Disarm and search',()=>openLoot(r,a,true))

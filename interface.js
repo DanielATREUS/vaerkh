@@ -1,7 +1,9 @@
 import {T,V,PI,TAU,clamp,smooth,mix,ease} from './forge.js'
+import {dialSign,prepareThrow,introduction} from './threshold.js'
 import {lastPillar} from './pillar.js'
 import {HandsOn} from './handsOn.js'
-import {visit,confirmation,futures} from './futures.js'
+import {canKeep} from './ledger.js'
+import {visit,confirmation,futures,destination,settle} from './futures.js'
 import {screens,updateStreet,streetInk,guides} from './streets.js'
 import {localize} from './words.js'
 import {ico,emblem,fillet,runes,wordmark} from './icons.js'
@@ -34,6 +36,7 @@ export class Interface{
   this.town=new HandsOn(this);g.gore=read('gore',true)
   if(search.get('duel')==='1'&&g.mode==='menu')this.modal='duel'
   this.resize();this.draw();this.bind()
+  if(search.get('rewind')==='1'&&g.mode==='menu')this.enter('realm',false,'prelude')
  }
  get quality(){return this.performance===-1?this.autoQuality:this.performance}
  get stateId(){let g=this.g;return [g.mode,g.phase,g.paused,g.photo,g.ended,g.result,this.modal,this.lang,this.clean,this.touch,g.realm?.panel,g.realm?.menuRevision].join('/')}
@@ -66,7 +69,7 @@ export class Interface{
     <h1 aria-label="${l('title')}">${wordmark}</h1>
     <p class="premise">${l('premise')}</p>
     <div class="entrance">${this.primary('play',carry?'continueCity':'enterCity')}</div>
-    <button class="quick" type="button" data-do="duel">${ico('armour')}<span>${l('duel')}</span><i></i><b>${l('pillarTitle')}</b></button>
+    <div class="quick"><button type="button" data-do="prelude">${dialSign}<span>${l('hourglass')}</span></button><i></i><button type="button" data-do="duel">${ico('armour')}<span>${l('duel')}</span></button></div>
     <div class="more">${this.btn('demo','watch','film')}<i></i>${this.btn('echo','echo','echo')}<i></i>${this.btn('lab','archive','lab')}</div>
    </main>
    <div class="menuFooter">${this.btn('help','instructions','scope')}${location.protocol!=='file:'&&document.querySelector('meta[name=vaerkh-studio]')?`<a class="link studio" target="_blank" rel="noopener" href="./making-of/?lang=${this.lang}">${this.lang==='es'?'Cómo se hizo':'Making of'}</a>`:''}${carry?this.btn('futures','futures','rotate'):''}${this.highscore()? `<span class="scoreMini">${l('record')} &ensp; <b>${fmt(this.highscore(),this.lang)}</b></span>`:''}</div>`
@@ -74,7 +77,7 @@ export class Interface{
  pillarMenu(){
   const es=this.lang==='es',t=(a,b)=>es?a:b
   const paths=[
-   ['lift',t('Imán','Magnet'),t('Atrapa a Orso por la coraza y lánzalo contra el pilar.','Seize Orso by the breastplate and hurl him at the pillar.')],
+   ['lift',t('Imán','Magnet'),t('Lanza a Orso contra el pilar. Rebobina para salvar a Iria.','Hurl Orso at the pillar. Rewind to save Iria.')],
    ['strike',t('Acero','Steel'),t('Desvía su espada y arráncale el yelmo.','Parry his blade and wrench off his helm.')],
    ['listen',t('Hilo','Wire'),t('Pasa a Orso las heridas de Iria y el vínculo con su casa.','Give Orso her wounds and bind him to her house.')]
   ]
@@ -219,13 +222,14 @@ export class Interface{
   this.state=this.stateId
   document.documentElement.lang=this.lang
   document.body.className=[g.mode,this.touch?'touch':'',g.paused?'paused':'',g.ended?'ended':'',g.photo?'photo':'',this.modal?'modal':'',this.clean?'clean':'',g.reduced?'reduce':''].join(' ')
-  let content=g.mode==='menu'?this.title():g.mode==='lab'?this.lab():g.echo?this.sandbox():g.realm?(g.photo?this.photo():g.paused?'':screens(this)):g.ended?this.result():g.photo?this.photo():this.controls()
+  let content=this.modal==='held'?introduction(this):g.mode==='menu'?this.title():g.mode==='lab'?this.lab():g.echo?this.sandbox():g.realm?(g.photo?this.photo():g.paused?'':screens(this)):g.ended?this.result():g.photo?this.photo():this.controls()
   if(this.modal==='settings')content+=this.box('settingsTitle',this.options())
   else if(this.modal==='duel')content+=this.pillarMenu()
   else if(this.modal==='help')content+=this.box('instructions',this.how())
   else if(this.modal==='newWorld')content+=confirmation(this)
   else if(this.modal==='futures')content+=futures(this)
-  else if(g.paused&&g.realm?.pillar)content+=this.box('pillarTitle',this.how(),this.primary('resume','resume')+`<div class="more savedOptions">${this.btn('again','replayPillar','rotate')}${this.btn('duel','anotherPillar','armour')}${this.btn('settings','settings','settings')}${this.btn('home','home','exit')}</div>`)
+  else if(this.modal==='destiny')content+=destination(this)
+  else if(g.paused&&g.realm?.pillar)content+=this.box(g.realm.pillar.prelude?'hourglass':'pillarTitle',this.how(),this.primary('resume','resume')+(canKeep(g.realm)?this.btn('adoptLife','adoptLife','lab','carryLife'):'')+`<div class="more savedOptions">${this.btn('again','replayPillar','rotate')}${this.btn('duel','anotherPillar','armour')}${this.btn('settings','settings','settings')}${this.btn('home','home','exit')}</div>`)
   else if(g.paused&&g.realm)content+=this.box('paused',this.how(),this.primary('resume','resume')+`<div class="more savedOptions">${this.btn('saveWorld','store','lab')}${this.btn('futures','futures','rotate')}${this.btn('settings','settings','settings')}${this.btn('home','home','exit')}</div>`)
   else if(g.paused&&!g.demo)content+=this.box('paused',this.how(),this.primary('resume','resume')+`<div class="more">${this.btn('restart','restart','rotate')}${this.btn('settings','settings','settings')}${this.btn('home','home','exit')}</div>`)
   ui.innerHTML=content
@@ -390,7 +394,9 @@ export class Interface{
   this.g.start(mode,mode==='realm'?resume:this.hard&&mode==='game')
   if(mode==='lab')this.g.chooseModel(0)
   if(mode==='realm'){
-   if(tool)lastPillar(this.g.realm,tool)
+   if(tool==='prelude'){
+    if(prepareThrow(this.g.realm))this.modal='held'
+   }else if(tool)lastPillar(this.g.realm,tool)
    this.town.attach()
   }
   this.draw();this.g.render()
@@ -398,7 +404,7 @@ export class Interface{
  pause(force=null){
   let g=this.g
   if(g.echo){this.clear();g.echo.running=false;return}
-  if(!g.inPlay||g.ended||g.photo)return
+  if(!g.inPlay||g.ended||g.photo||this.modal==='held')return
   g.paused=force===null?!g.paused:force;this.clear()
   g.sfx.suspend(g.paused)
   if(g.realm){this.town.refresh();if(g.paused)g.realm.save()}
@@ -409,11 +415,17 @@ export class Interface{
   if(action!=='sound')s.unlock()
   if(action!=='sound'&&action!=='pulse'&&action!=='dash'&&action!=='pause')s.play('tick',.66,1.14)
   switch(action){
-   case 'back':if(this.modal)this.modal=this.modal==='newWorld'?'futures':'';else this.pause(false);break
+   case 'back':if(this.modal==='held'){this.enter('menu');return}
+     if(this.modal)this.modal=this.modal==='newWorld'?'futures':'';else this.pause(false);break
    case 'home':this.enter('menu');return
    case 'play':this.enter('realm',true);return
+   case 'prelude':if(g.mode==='menu')this.enter('realm',false,'prelude');return
+   case 'hurl':
+    if(this.modal!=='held'||!g.realm?.ready)return
+    this.modal='';g.realm.ready=false;this.town.fallback=true
+    g.realm.camera();g.realm.primary();this.draw();g.render();return
    case 'duel':if(g.mode==='menu'||g.realm?.pillar&&g.paused)this.modal='duel';break
-   case 'again':if(g.realm?.pillar&&g.paused)this.enter('realm',false,g.realm.pillar.tool);return
+   case 'again':if(g.realm?.pillar&&g.paused)this.enter('realm',false,g.realm.pillar.prelude?'prelude':g.realm.pillar.tool);return
    case 'pillarlift':case 'pillarstrike':case 'pillarlisten':
     if(this.modal==='duel')this.enter('realm',false,action.slice(6))
     return
@@ -422,6 +434,11 @@ export class Interface{
     if(this.modal==='futures')visit(this,action,val)
     return
    case 'restart':this.enter('game');return
+   case 'adoptLife':
+    if(!canKeep(g.realm)||this.modal)return
+    if(!g.paused)this.pause(true)
+    this.cannotSave=false;this.modal='destiny';break
+   case 'keepLife':settle(this,val);return
    case 'futures':this.cannotSave=false;this.modal='futures';break
    case 'saveWorld':if(g.realm)g.realm.save(true);this.pause(false);return
    case 'gore':g.gore=!!val;save('gore',g.gore);if(g.realm)g.realm.gore=g.gore;break
@@ -591,6 +608,9 @@ export class Interface{
    e.preventDefault()
   },{passive:false})
   window.addEventListener('keydown',e=>{
+   if(this.modal==='held'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&['Enter','Space'].includes(e.code)&&e.target.tagName!=='BUTTON'){
+    e.preventDefault();if(!e.repeat)this.go('hurl');return
+   }
    if(this.town.keyDown(e))return
    if(e.ctrlKey||e.altKey||e.metaKey)return
    if(e.code==='Escape'){

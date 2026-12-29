@@ -105,7 +105,7 @@ void main(){
    p.z+=.029*jaw;
   }
   p.y-=.036*sore*slice*smoothstep(.17,.359,x)*(1.-smoothstep(.36,.491,x));
-  float faceId=max(0.,floor(iFX.z));
+  float faceId=mod(max(0.,floor(iFX.z)),64.);
   float chin=sin(faceId*3.527+.84);
   float mouth=cos(faceId*2.186+.29);
   float cheeks=sin(faceId*7.932+.12);
@@ -127,6 +127,7 @@ void main(){
  paint=aTint;props=aProps;fx=iFX;local=position;detailNormal=normal;
  if(iFX.w>9.98&&iFX.w<11.01){
   fx.xyz=vec3(0.);
+  fx.w=10.+floor(iFX.z/64.)/63.;
   if(abs(aProps.z+.966)<.004)fx.w=11.6+fract(iFX.z)-.5;
   if(abs(aProps.z+.989)<.002)fx.w=12.+min(.94,iFX.y);
   float lip=(1.-smoothstep(.008,.035,abs(position.y+.699+.041*position.x*position.x)))*(1.-smoothstep(.171,.354,abs(position.x)))*smoothstep(.777,.925,position.z);
@@ -681,6 +682,11 @@ void main(){
   vec3 soft=tint*(baseLight+scatter+L*.237);
   c=mix(c,soft,.664)+.036*white+f*vec3(.031,.067,.083);
   c*=occ;
+  // Contact light under the surgeon's warm brass and the rim of the eye cup.
+  float charge=clamp(fx.w-10.,0.,1.);
+  vec3 offset=(local-vec3(.397,.072,.896))*vec3(1.,.817,1.42);
+  float nearEye=dot(offset,offset);
+  c+=vec3(.226,.038,.007)*charge*exp(-nearEye*9.41);
  }
  if(ocular){
   vec2 sph=vec2((paint.x-.5)*.422*sign(local.x),local.y-.094);
@@ -688,7 +694,8 @@ void main(){
   float radial=length(sph);
   float a=atan(sph.y,sph.x);
   float fibre=texture2D(grain,vec2(a*.221,radial*1.976)).g;
-  float ring=1.-smoothstep(.072,.081,radial);
+  float ring=1.-smoothstep(.073,.081,radial);
+  float lowerLid=1.-smoothstep(.013,.083,abs(paint.y-.088));
   vec3 iris=mix(vec3(.031,.063,.052),vec3(.087,.043,.019),smoothstep(.11,.82,paint.z))*(.43+fibre*1.482);
   iris+=vec3(.167,.076,.026)*exp(-abs(radial-.039)*126.)*(.421+fibre);
   iris*=1.-smoothstep(.064,.077,radial)*.761;
@@ -697,21 +704,23 @@ void main(){
   whites+=vec3(.014,.001,.001)*(1.-smoothstep(.077,.191,paint.y));
   whites*=1.-.31*smoothstep(.389,.774,paint.y);
   float border=smoothstep(.001,.261,paint.y)*(1.-smoothstep(.511,.97,paint.y)*.799);
-  c=mix(whites,iris,ring)*border*(vec3(.374)+diff*.37+pt*.34);
+  c=mix(whites,iris,ring)*border*(vec3(.452)+diff*.386+pt*.34);
+  c+=iris*ring*border*.297*(1.-smoothstep(-.046,.003,sph.y));
+  c+=vec3(.063,.093,.122)*lowerLid*smoothstep(.15,.43,paint.x)*(1.-smoothstep(.5,.91,paint.x));
   c+=vec3(.32,.44,.49)*pow(max(0.,dot(R,normalize(vec3(-.278,.783,.629)))),71.)*.468;
-  c+=vec3(.824,1.031,1.144)*(1.-smoothstep(.003,.011,distance(sph,vec2(-.026,.026))))*border;
+  c+=vec3(1.364,1.713,2.1)*(1.-smoothstep(.005,.014,distance(sph,vec2(-.026,.019))))*border;
   c+=vec3(.426,.221,.103)*(1.-smoothstep(.001,.006,distance(sph,vec2(.031,.014))))*border;
  }
  if(abs(props.b+.977)<.002)c=paint*paint*(.34+.42*sh+.141*max(0.,dot(n,key)));
  if(abs(props.b+.989)<.002){
-  float tooth=fract((paint.x-.5)*8.+.016);
+  float tooth=fract((paint.x-.5)*7.26+.021);
   float mouthAge=clamp(fx.w-12.,0.,1.);
   float space=abs(paint.x-.5);
   float lipVisible=space*space*2.7;
-  float crowns=smoothstep(.713+lipVisible,.788+lipVisible,paint.y)*smoothstep(.196,.756,mouthAge)*(1.-smoothstep(.937,.994,tooth));
+  float crowns=smoothstep(.547+lipVisible,.634+lipVisible,paint.y)*smoothstep(.146,.676,mouthAge)*(1.-.559*smoothstep(.927,.994,tooth))*(1.-smoothstep(.25,.467,space));
   float crownShade=(.643+.357*sin(3.14*tooth))*(1.-smoothstep(.813,1.,paint.y));
   float tongue=smoothstep(.066,.196,paint.y)*(1.-smoothstep(.237,.461,paint.y))*(1.-smoothstep(.043,.39,space));
-  c=vec3(.009,.0013,.001)+vec3(.227,.161,.117)*crowns*crownShade+vec3(.063,.015,.013)*tongue*mouthAge;
+  c=vec3(.012,.002,.0017)+vec3(.286,.214,.166)*crowns*crownShade+vec3(.087,.028,.021)*tongue*mouthAge;
  }
  float height=fogDeck(cameraPosition,wp);
  float a=1.-exp(-mist*height*max(0.,dist-6.)*(.25+.011*dist));
@@ -799,7 +808,7 @@ void main(){
 const final=shader`
 varying vec2 vUV;
 uniform sampler2D hdr,bloom,distMap;uniform vec2 pixel;uniform vec3 sunSpot;
-uniform float focal,aperture,sever,chasm;
+uniform float focal,aperture,sever,chasm,reversal;
 uniform float scattering;
 uniform sampler2D grain;
 uniform mat4 rayMatrix;
@@ -928,6 +937,21 @@ void main(){
   vec3 dark=light*vec3(.49,.703,.773)+vec3(.001,.007,.018);
   col=mix(col,mix(dark,col*vec3(1.165,.812,.84),vessel),listening);
  }
+ if(reversal>.001){
+  // The passing wave brings the actual rims of nearer masonry into relief.
+  // Leave the red thread legible, with a warmer line where each depth breaks.
+  vec2 stepv=pixel*1.03;
+  float dz=max(abs(zAt(uv+vec2(stepv.x,0.))-nearZ),abs(zAt(uv+vec2(0.,stepv.y))-nearZ));
+  float rim=smoothstep(.021,.18,dz/max(.39,nearZ));
+  vec2 radius=q*vec2(pixel.y/pixel.x,1.);
+  float t=length(radius)+.008*(grit-.5);
+  float etching=pow(.5+.5*cos(197.*t+time*8.92),31.)*smoothstep(.31,.694,t);
+  float grey=dot(col,vec3(.236,.683,.081));
+  vec3 ice=vec3(.43,.88,.95)*grey+vec3(.004,.016,.027);
+  float ember=smoothstep(.082,.45,col.r-col.b);
+  col=mix(col,mix(ice,col*vec3(1.11,.99,.86),ember),reversal*.754);
+  col+=reversal*(.067*etching+.11*rim*(.7+edge))*mix(vec3(.39,.91,1.),vec3(1.24,.72,.24),ember);
+ }
  col+=(grit-.5)*grainPower;
  gl_FragColor=vec4(col,1.);
 }
@@ -986,7 +1010,7 @@ export class Renderer {
   this.material=surface(vert,frag,u,{side:T.DoubleSide})
   const opts={depthTest:false,depthWrite:false}
   flat(this.skyScene,surface(screen,sky,u,opts))
-  let v=this.post={chasm:u.chasm,scattering:data(0),origin:data(camera.position),grain:u.grain,rayMatrix:u.rayMatrix,sever:data(0),focal:data(6),aperture:data(0),hdr:data(this.hdr.texture),bloom:data(this.halo.texture),distMap:data(depthTex),pixel:data(new T.Vector2()),time:data(0),
+  let v=this.post={chasm:u.chasm,scattering:data(0),origin:data(camera.position),grain:u.grain,rayMatrix:u.rayMatrix,sever:data(0),reversal:data(0),focal:data(6),aperture:data(0),hdr:data(this.hdr.texture),bloom:data(this.halo.texture),distMap:data(depthTex),pixel:data(new T.Vector2()),time:data(0),
     edgeFilter:data(1),vignette:data(.661),contrast:data(1.064),exposure:data(.697),burn:data(0),warp:data(0),shadowAO:data(1),sunSpot:data(V()),amount:data(.367),grainPower:data(.023),studio:u.studio,listening:data(0)}
   this.passA=surface(screen,bright,{hdr:v.hdr,pixel:v.pixel},opts);this.passB=surface(screen,final,v,opts)
   this.plane=flat(this.postScene,this.passA)
